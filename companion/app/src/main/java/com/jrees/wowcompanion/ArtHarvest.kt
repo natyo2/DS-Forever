@@ -372,7 +372,9 @@ object ArtHarvest {
     /** true = Play has to wait for the before-Play steps (the launcher shows the progress screen) */
     fun needsBeforePlay(ctx: Context): Boolean = pending(ctx, beforePlay = true).isNotEmpty()
 
-    fun beforePlayReady(ctx: Context): Boolean =
+    /** Thor Screen fork: DS Forever's own art (its bottom screen's maps and icons) is not made and never holds Play */
+    @Volatile var off = false
+    fun beforePlayReady(ctx: Context): Boolean = off ||
         !state.blocksPlay && GameFiles.activeBuild(GameFiles.gameRoot(ctx)) != null &&
             pending(ctx, beforePlay = true).isEmpty()
 
@@ -650,6 +652,7 @@ object ArtHarvest {
      * done, then [onBeforePlayDone] on that thread), then the background steps. A call while it runs only waits for the same result.
      */
     fun start(ctx: Context, onBeforePlayDone: (Boolean) -> Unit = {}) {
+        if (off) { onBeforePlayDone(true); return }
         val app = ctx.applicationContext
         init(app)
         synchronized(waiters) {

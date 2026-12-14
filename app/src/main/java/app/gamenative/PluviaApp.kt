@@ -34,6 +34,7 @@ class PluviaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.jrees.wowcompanion.ArtHarvest.off = true      // Thor Screen fork: no DS Forever art step before Play
         android.system.Os.setenv("EVSHIM_BASE_PATH", filesDir.absolutePath, true)
 
         if (BuildConfig.DEBUG) {

@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.kotlinter) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.android.dynamic.feature) apply false
+    id("com.chaquo.python") version "17.2.0" apply false     // Thor Screen fork: the ThorScreen service (Python) inside the app
 }
 
 configurations.configureEach {

@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.jetbrains.serialization)
     alias(libs.plugins.kotlinter)
     alias(libs.plugins.ksp)
+    id("com.chaquo.python")
 }
 
 val keystorePropertiesFile = rootProject.file("app/keystores/keystore.properties")
@@ -49,7 +50,8 @@ android {
 
     defaultConfig {
         // DS Forever (S5, the user 2026-10-08: "(a) Become 'DS Forever'"): THE one app, installed over the old DS Forever app
-        applicationId = "app.dsforever.companion"
+        // Thor Screen fork: its own app, installed beside DS Forever (never over it: another key, another name)
+        applicationId = "app.thorscreen.forever"
 
         minSdk = 26
 
@@ -62,7 +64,7 @@ android {
         buildConfigField("boolean", "GOLD", "false")
         // DS Forever's self-update (Track C, the user's rulings 2026-10-12): the PUBLIC release repo "owner/repo" whose latest GitHub
         // release carries DS-Forever-<version>.apk. Empty = no repo yet: the update check says so and does nothing. No token, ever.
-        buildConfigField("String", "DSF_RELEASE_REPO", "\"Jreese702/DS-Forever\"")
+        buildConfigField("String", "DSF_RELEASE_REPO", "\"\"")     // Thor Screen fork: no self-update (DS Forever's releases are another app)
         val iconValue = "@mipmap/ic_launcher"
         val iconRoundValue = "@mipmap/ic_launcher_round"
         manifestPlaceholders.putAll(
@@ -303,4 +305,40 @@ dependencies {
     testImplementation(libs.zstd.jni)
     testImplementation(libs.orgJson)
     testImplementation(libs.mockwebserver)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THOR SCREEN FORK: the ThorScreen repository's page, add-on and service are built into this app (app/src/main/java/app/thorscreen).
+//   -PthorScreenDir=<the ThorScreen checkout>   (default: ./thorscreen, ../thorscreen or ../ThorScreen)
+//  - pc/thorscreen.py + pc/blp.py + android/host/thorscreen_host.py run inside the app on Python (Chaquopy);
+//  - pc/web, pc/data/icons-listfile.csv and addon/ThorScreen ride as assets under thorscreen/ (ThorHost unpacks the page, ThorAddon
+//    installs the add-on into the game before every Play).
+val thorScreenDir: String = (findProperty("thorScreenDir") as String?)
+    ?: listOf("thorscreen", "../thorscreen", "../ThorScreen").map { rootProject.file(it) }
+        .firstOrNull { File(it, "pc/thorscreen.py").isFile }?.path
+    ?: error("The ThorScreen checkout was not found: put it beside this repository, or pass -PthorScreenDir=<path>")
+require(file("$thorScreenDir/android/host/thorscreen_host.py").isFile) { "ThorScreen at $thorScreenDir has no android/host (its on-device branch is needed)" }
+val thorAssets = layout.buildDirectory.dir("thorscreen-assets")
+val syncThorScreen = tasks.register<Sync>("syncThorScreen") {
+    from("$thorScreenDir/pc/web") { into("thorscreen/web") }
+    from("$thorScreenDir/pc/data") { include("icons-listfile.csv"); into("thorscreen/data") }
+    from("$thorScreenDir/addon/ThorScreen") { into("thorscreen/addon/ThorScreen") }
+    into(thorAssets)
+}
+android.sourceSets["main"].assets.srcDir(thorAssets)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") || it.name.contains("lint", ignoreCase = true) }
+    .configureEach { dependsOn(syncThorScreen) }
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        pyc { src = false }          // no matching Python needed on the build machine
+    }
+    sourceSets {
+        getByName("main") {
+            srcDir("$thorScreenDir/pc")
+            srcDir("$thorScreenDir/android/host")
+            exclude("web/**", "data/**", "**/__pycache__/**", "*.cmd")
+        }
+    }
 }

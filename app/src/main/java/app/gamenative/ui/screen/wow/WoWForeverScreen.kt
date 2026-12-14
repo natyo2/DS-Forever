@@ -1469,6 +1469,8 @@ private fun prepareLaunch(context: Context, gameRoot: File, detected: GpuProfile
     BattleNetSignIn.forget(context)
     // DS Forever S5: its add-on set and Config.wtf keys, from its own bundle (the old app's root setup, now in-process)
     onStatus(com.jrees.wowcompanion.LauncherSetup.run(context, File(gameRoot, product.flavorDir)))
+    // Thor Screen fork: the ThorScreen add-on in, DS Forever's own add-ons set aside (app.thorscreen.ThorAddon)
+    onStatus(app.thorscreen.ThorAddon.install(context, File(gameRoot, product.flavorDir)))
     if (!arm64Exe.exists()) {
         try {
             WowClientDownloader.download(gameRoot, com.jrees.wowcompanion.GameRegion.chosen(context), onStatus)

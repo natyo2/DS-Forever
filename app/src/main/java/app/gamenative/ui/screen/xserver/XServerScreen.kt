@@ -2633,6 +2633,8 @@ fun XServerScreen(
             }
             // S5: DS Forever is already up (MainActivity); the game screen hands it this X server
             com.jrees.wowcompanion.fork.DsForeverScreen.current?.attachGame(dsSink)
+            // Thor Screen fork: the ThorScreen page on the bottom screen, its taps as keys into this X server
+            app.thorscreen.ThorHost.gameUp(context, xServerView.getxServer())
             val configuredExternalMode = ExternalDisplayInputController.fromConfig(container.externalDisplayMode)
             val swapEnabled = container.isExternalDisplaySwap
 
@@ -2698,6 +2700,7 @@ fun XServerScreen(
                 override fun onViewDetachedFromWindow(v: View) {
                     externalDisplayController?.stop()
                     swapController?.stop()
+                    app.thorscreen.ThorHost.gameDown()
                     com.jrees.wowcompanion.fork.DsForeverScreen.current?.detachGame()
                 }
             })

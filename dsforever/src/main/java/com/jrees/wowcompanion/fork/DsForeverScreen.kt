@@ -249,6 +249,22 @@ class DsForeverScreen(private val context: Context) {
         w.page(make)
         return true
     }
+    /**
+     * THOR SCREEN'S PAGE ON THE BOTTOM SCREEN (the Thor Screen fork): while the game screen is up, [make]'s view (the ThorScreen page, a
+     * WebView) covers the whole bottom window. Unlike [browserPage] the window stays NOT focusable (the keys and the controller stay
+     * with the game) except while the page types ([thorTyping]). A new bottom window builds it again; null = gone. Main thread.
+     */
+    fun thorPage(make: ((Context) -> View)?): Boolean {
+        thorWanted = make
+        val w = shown ?: return false
+        w.thor(make)
+        return true
+    }
+    internal var thorWanted: ((Context) -> View)? = null
+        private set
+    /** the Thor Screen page types (its text box has the focus): the bottom window takes the keyboard until it stops */
+    fun thorTyping(on: Boolean) { shown?.thorTyping(on) }
+
     /** the browser-login page wanted on the bottom screen (a new bottom window puts it up too) */
     internal var pageWanted: ((Context) -> View)? = null
         private set
@@ -772,6 +788,7 @@ class DsForeverScreen(private val context: Context) {
     /** what a new window gets after it is up (Streaming's keyboard, the browser page), each on its own: a failure leaves the window up */
     private fun addOns(w: BottomWindow) {
         runCatching { w.board(boardWanted) }.onFailure { Log.w(TAG, "the window's keyboard: ${it.message}", it) }
+        thorWanted?.let { m -> runCatching { w.thor(m) }.onFailure { Log.w(TAG, "the window's Thor Screen page: ${it.message}", it) } }
         pageWanted?.let { m ->
             runCatching { w.page(m) }.onFailure {
                 Log.w(TAG, "the window's sign-in page: ${it.message}", it)
@@ -797,6 +814,8 @@ class DsForeverScreen(private val context: Context) {
         override fun board(on: Boolean) { activity?.board(on) }
         override fun boardPress(button: String) { activity?.boardPress(button) }
         override fun page(make: ((Context) -> View)?) { activity?.page(make) }
+        override fun thor(make: ((Context) -> View)?) { activity?.thor(make) }
+        override fun thorTyping(on: Boolean) { activity?.thorTyping(on) }
         override fun close() { closed = true; activity?.finish(); activity = null }
         /** BottomSync: asked or up (the ask that never came is [ADOPT_MS]'s); parking is not supported here (closed as before) */
         override val alive: Boolean get() = !closed
@@ -2129,6 +2148,9 @@ internal interface BottomWindow {
     fun boardPress(button: String)
     /** browser login's page over the whole screen ([DsForeverScreen.browserPage]); null = gone */
     fun page(make: ((Context) -> View)?)
+    /** the Thor Screen page over the whole screen ([DsForeverScreen.thorPage]); null = gone. The window stays not focusable */
+    fun thor(make: ((Context) -> View)?) {}
+    fun thorTyping(on: Boolean) {}
     fun close()
 
     // ---- the bottom screen comes straight back (BottomSync, 2026-11-25)
@@ -2317,6 +2339,18 @@ private class HostPresentation(outer: Context, display: Display, private val onR
         if (parkedNow && typing) typer.focusable(false)          // parked: never focusable (the page shows, and takes the keys, at the return)
     }
 
+    /** the Thor Screen page ([DsForeverScreen.thorPage]): over the host, the window not focusable but while it types */
+    private var thorView: View? = null
+    override fun thor(make: ((Context) -> View)?) {
+        thorDrop()
+        thorView = make?.invoke(context)?.also { addContentView(it, BottomPageSlot.FILL) }
+    }
+    override fun thorTyping(on: Boolean) { if (thorView?.visibility == View.VISIBLE && !parkedNow && on != typing && !pageSlot.up) typer.focusable(on) }
+    private fun thorDrop() {
+        thorView?.let { v -> (v.parent as? ViewGroup)?.removeView(v); (v as? android.webkit.WebView)?.destroy() }
+        thorView = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window?.setFlags(
@@ -2354,7 +2388,7 @@ private class HostPresentation(outer: Context, display: Display, private val onR
 
     private fun dispatchTouchEventTimed(ev: MotionEvent): Boolean {
         // browser login's page holds the focus for its own fields (a touch outside an EditText must not give it back to the game)
-        if (!pageSlot.up) typer.touch(ev)
+        if (!pageSlot.up && thorView?.visibility != View.VISIBLE) typer.touch(ev)
         // PadFocus: a touch on our (never focusable) window never moves Android's keys here; before the game, the launcher's task is
         // brought forward if another app's screen holds them (nothing on the Thor)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && !typer.typing) DsForeverScreen.current?.padFocusNow("a touch on the bottom screen")
@@ -2389,6 +2423,7 @@ private class HostPresentation(outer: Context, display: Display, private val onR
         up = false
         if (typing) typer.focusable(false)
         pageSlot.drop()
+        thorDrop()
         // round 3 (the review: "A parked host torn down while away leaves the game's own UI hidden when no new bottom window comes"):
         // Android's close of a PARKED window with its display gone (removed, no longer valid: no host is sure to follow there) gives
         // the game's UI back now, while the input gate may still be live; a metrics-only close, the relaunch and the memory release
@@ -2417,6 +2452,7 @@ private class HostPresentation(outer: Context, display: Display, private val onR
         if (shownOk) { runCatching { dismiss() }; return }
         up = false
         pageSlot.drop()
+        thorDrop()
         runCatching { host?.abandon() }.onFailure { Log.w(DsForeverScreen.TAG, "the abandoned window's host: ${it.message}", it) }
         host = null
         runCatching { super.onStop() }.onFailure { Log.w(DsForeverScreen.TAG, "the abandoned window's display listener: ${it.message}", it) }

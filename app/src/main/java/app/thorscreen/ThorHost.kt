@@ -1,0 +1,264 @@
+package app.thorscreen
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import app.gamenative.externaldisplay.IMEInputReceiver
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import com.jrees.wowcompanion.fork.DsForeverScreen
+import com.winlator.xserver.XKeycode
+import com.winlator.xserver.XServer
+import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * THOR SCREEN ON THE THOR ITSELF: the game runs in this launcher's own Wine session (no PC), and the bottom screen shows the ThorScreen
+ * page exactly as it does when the game is streamed from the PC.
+ *
+ *  - The ThorScreen service (the ThorScreen repo's pc/thorscreen.py, unchanged logic) runs inside this app on Python (Chaquopy): it
+ *    reads the add-on's lines from the game's Logs/General.log and serves the page on 127.0.0.1:[PORT].
+ *  - Where the PC presses keys through Windows, the service calls back here (android/host/thorscreen_host.py -> the @JvmStatic
+ *    functions below) and the keys go into the game through the launcher's own X server: the same chords, one tap = one action.
+ *  - The page is a WebView over the bottom window while the game screen is up ([gameUp] .. [gameDown]); the window stays NOT focusable
+ *    (the controller and the keys stay with the game) except while the page types (its `Thor.typing` bridge).
+ *  - The page SHOWS only while the add-on speaks (the character is in the world: [alive]). Before that, and [QUIET_MS] after its last
+ *    word (logged out, disconnected), the launcher's own bottom screen is in view: the sign-in and its prompts live there.
+ */
+object ThorHost {
+    private const val TAG = "ThorScreen"
+    const val PORT = 47810
+    private const val URL = "http://127.0.0.1:$PORT/"
+
+    private val main = Handler(Looper.getMainLooper())
+    /** every key into the game goes through this one thread, in order */
+    private val keys = Executors.newSingleThreadExecutor { r -> Thread(r, "thorscreen-keys").apply { isDaemon = true } }
+    @Volatile private var xs: XServer? = null
+    @Volatile private var typer: IMEInputReceiver? = null
+    @Volatile private var started = false
+    @Volatile private var aliveAt = 0L
+    @Volatile private var hooksAt = 0L
+    private var pageView: java.lang.ref.WeakReference<View>? = null
+    /** the page goes out of view this long after the add-on's last word (its heartbeat comes well inside 25 s; a long loading screen
+     *  must not blink the launcher's screen in) */
+    private const val QUIET_MS = 60_000L
+    private val watch = object : Runnable {
+        override fun run() {
+            if (xs == null) return
+            if (System.currentTimeMillis() - aliveAt > QUIET_MS) show(false)
+            main.postDelayed(this, 10_000)
+        }
+    }
+    private fun show(on: Boolean) {
+        val v = pageView?.get() ?: return
+        val want = if (on) View.VISIBLE else View.GONE
+        if (v.visibility == want) return
+        if (!on) runCatching { DsForeverScreen.current?.thorTyping(false) }
+        v.visibility = want
+        Log.i(TAG, if (on) "the page shows (the add-on speaks)" else "the page is out of view (no word from the add-on)")
+    }
+
+    // ------------------------------------------------------------------ the game screen comes and goes (main thread)
+
+    /** the launcher's game screen is up with this X server */
+    fun gameUp(context: Context, xServer: XServer) {
+        xs = xServer
+        typer = runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
+        start(context.applicationContext)
+        val shown = runCatching { DsForeverScreen.current?.thorPage { ctx -> page(ctx) } }
+            .onFailure { Log.w(TAG, "the page could not be shown: ${it.message}", it) }.getOrNull()
+        Log.i(TAG, "game up (bottom window: ${shown ?: "no launcher screen"})")
+        main.removeCallbacks(watch); main.postDelayed(watch, 10_000)
+    }
+
+    /** the game screen went: no keys, and the bottom screen is the launcher's own again */
+    fun gameDown() {
+        xs = null; typer = null; aliveAt = 0L
+        main.removeCallbacks(watch)
+        runCatching { DsForeverScreen.current?.thorPage(null) }
+        pageView = null
+        Log.i(TAG, "game down")
+    }
+
+    // ------------------------------------------------------------------ the service (Python, once per process)
+
+    private fun start(app: Context) {
+        if (started) return
+        started = true
+        Thread({
+            try {
+                val home = unpack(app)
+                val data = File(app.filesDir, "thorscreen/data").apply { mkdirs() }
+                val root = com.jrees.wowcompanion.GameFiles.gameRoot(app).path
+                val log = com.jrees.wowcompanion.GamePaths.log(root)
+                if (!Python.isStarted()) Python.start(AndroidPlatform(app))
+                val py = Python.getInstance()
+                val env = py.getModule("os").get("environ")!!
+                fun set(k: String, v: String) { env.callAttr("__setitem__", k, v) }
+                set("THORSCREEN_HOME", home.path)
+                set("THORSCREEN_DATA", data.path)
+                set("THORSCREEN_WOW_LOG", log)
+                set("THORSCREEN_PORT", PORT.toString())
+                set("THORSCREEN_BIND", "127.0.0.1")
+                set("THORSCREEN_ALLOW", "127.0.0.0/8")
+                Log.i(TAG, "service starting: log $log")
+                py.getModule("thorscreen").callAttr("main")          // serves until the process ends
+                Log.w(TAG, "the service returned (port $PORT in use?)")
+            } catch (t: Throwable) {
+                Log.e(TAG, "the service did not start: ${t.message}", t)
+            }
+            started = false
+        }, "thorscreen-service").apply { isDaemon = true }.start()
+    }
+
+    /** the page's files and the icon names, out of the APK's assets (thorscreen/web, thorscreen/data) into the app's own files, once per
+     *  installed build */
+    private fun unpack(app: Context): File {
+        val home = File(app.filesDir, "thorscreen/home")
+        val stamp = File(home, ".stamp")
+        val want = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString() }.getOrDefault("0")
+        if (stamp.isFile && stamp.readText() == want) return home
+        home.deleteRecursively()
+        for (dir in listOf("web", "data")) copyAssets(app, "thorscreen/$dir", File(home, dir))
+        stamp.writeText(want)
+        return home
+    }
+
+    internal fun copyAssets(app: Context, from: String, to: File) {
+        val names = app.assets.list(from).orEmpty()
+        if (names.isEmpty()) {                                           // a file
+            to.parentFile?.mkdirs()
+            app.assets.open(from).use { i -> to.outputStream().use { o -> i.copyTo(o) } }
+        } else {
+            to.mkdirs()
+            for (n in names) copyAssets(app, "$from/$n", File(to, n))
+        }
+    }
+
+    // ------------------------------------------------------------------ called by the service (thorscreen_host.py), any thread
+
+    /** the game screen is up in this launcher (the keys can only go to it: the X server has one game) */
+    @JvmStatic fun foreground(): Boolean = xs != null
+
+    @JvmStatic fun running(): Boolean = xs != null
+
+    /** WoW's key names (ThorScreen/Keys.lua's POOL) -> the X server's keys. NUMPADDECIMAL has no key here (the add-on is told: Host.lua) */
+    private val KEY: Map<String, XKeycode> = HashMap<String, XKeycode>().apply {
+        put("NUMPAD0", XKeycode.KEY_KP_0); put("NUMPAD1", XKeycode.KEY_KP_1); put("NUMPAD2", XKeycode.KEY_KP_2)
+        put("NUMPAD3", XKeycode.KEY_KP_3); put("NUMPAD4", XKeycode.KEY_KP_4); put("NUMPAD5", XKeycode.KEY_KP_5)
+        put("NUMPAD6", XKeycode.KEY_KP_6); put("NUMPAD7", XKeycode.KEY_KP_7); put("NUMPAD8", XKeycode.KEY_KP_8)
+        put("NUMPAD9", XKeycode.KEY_KP_9)
+        put("NUMPADMULTIPLY", XKeycode.KEY_KP_MULTIPLY); put("NUMPADPLUS", XKeycode.KEY_KP_ADD)
+        put("NUMPADMINUS", XKeycode.KEY_KP_SUBTRACT); put("NUMPADDIVIDE", XKeycode.KEY_KP_DIVIDE)
+        put("INSERT", XKeycode.KEY_INSERT); put("HOME", XKeycode.KEY_HOME); put("END", XKeycode.KEY_END)
+        put("PAGEUP", XKeycode.KEY_PRIOR); put("PAGEDOWN", XKeycode.KEY_NEXT); put("DELETE", XKeycode.KEY_DEL)
+        for (n in 6..12) runCatching { put("F$n", XKeycode.valueOf("KEY_F$n")) }
+        put("[", XKeycode.KEY_BRACKET_LEFT); put("]", XKeycode.KEY_BRACKET_RIGHT); put("\\", XKeycode.KEY_BACKSLASH)
+        put(";", XKeycode.KEY_SEMICOLON); put(",", XKeycode.KEY_COMMA); put(".", XKeycode.KEY_PERIOD)
+    }
+    /** the keys of the add-on's POOL that cannot be pressed here: written into the installed add-on's Host.lua ([ThorAddon]) */
+    val UNPRESSABLE = listOf("NUMPADDECIMAL")
+
+    private const val HOLD_MS = 12L
+
+    private fun <T> onKeys(wait: Long, f: () -> T): T? =
+        try { keys.submit(Callable { f() }).get(wait, TimeUnit.SECONDS) } catch (t: Throwable) { Log.w(TAG, "keys: $t"); null }
+
+    /** Ctrl (+ Alt, + Shift) + [key], pressed and let go */
+    @JvmStatic fun chord(key: String, alt: Boolean, shift: Boolean): Boolean {
+        val k = KEY[key] ?: return false
+        return onKeys(5) {
+            val x = xs ?: return@onKeys false
+            val mods = buildList { add(XKeycode.KEY_CTRL_L); if (alt) add(XKeycode.KEY_ALT_L); if (shift) add(XKeycode.KEY_SHIFT_L) }
+            try {
+                for (m in mods) x.injectKeyPress(m)
+                Thread.sleep(HOLD_MS)
+                x.injectKeyPress(k)
+                Thread.sleep(HOLD_MS)
+                x.injectKeyRelease(k)
+                Thread.sleep(HOLD_MS)
+            } finally {
+                for (m in mods.asReversed()) x.injectKeyRelease(m)        // never a modifier left held
+            }
+            Thread.sleep(HOLD_MS)
+            true
+        } ?: false
+    }
+
+    @JvmStatic fun enter(): Boolean = onKeys(5) {
+        val x = xs ?: return@onKeys false
+        x.injectKeyPress(XKeycode.KEY_ENTER); Thread.sleep(35); x.injectKeyRelease(XKeycode.KEY_ENTER); Thread.sleep(25)
+        true
+    } ?: false
+
+    /** a chat line typed into the game's own chat box, character by character (the launcher's keyboard route: any language) */
+    @JvmStatic fun text(s: String): Boolean = onKeys(60) {
+        val t = typer ?: return@onKeys false
+        if (xs == null) return@onKeys false
+        t.typeTextNow(s)
+        true
+    } ?: false
+
+    /** the add-on's heartbeat: the game is in the world. The launcher's own bookkeeping, which DS Forever's add-ons fed before: the
+     *  saved sign-in's file goes once the world is reached, and the game's life is noted */
+    @JvmStatic fun alive() {
+        val now = System.currentTimeMillis()
+        aliveAt = now
+        main.post { show(true) }
+        if (now - hooksAt < 5_000) return
+        hooksAt = now
+        main.post {
+            runCatching { if (com.jrees.wowcompanion.LauncherHooks.pkg != null) com.jrees.wowcompanion.NativeLogin.worldSeen() }
+            runCatching { com.jrees.wowcompanion.GameLife.inWorld() }
+        }
+    }
+
+    // ------------------------------------------------------------------ the page (a view for the bottom window; main thread)
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun page(ctx: Context): View = WebView(ctx).apply {
+        setBackgroundColor(Color.parseColor("#0d0b09"))
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = true
+        isFocusable = true; isFocusableInTouchMode = true
+        val web = this
+        addJavascriptInterface(object {
+            /** the page's Close (and its own "the game is gone" close): here the page stays, the game's end takes it down */
+            @JavascriptInterface fun close() {}
+            @JavascriptInterface fun typing(on: Boolean) {
+                main.post {
+                    runCatching { DsForeverScreen.current?.thorTyping(on) }
+                    val imm = ctx.getSystemService(InputMethodManager::class.java)
+                    if (on) main.postDelayed({ web.requestFocus(); imm?.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT) }, 250)
+                    else imm?.hideSoftInputFromWindow(web.windowToken, 0)
+                }
+            }
+        }, "Thor")
+        webViewClient = object : WebViewClient() {
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (!req.isForMainFrame) return
+                // the service is still starting (Python's first start takes a moment): the page asks again
+                val html = """<html><body style="background:#0d0b09;color:#cfc6b4;font:16px sans-serif;display:flex;align-items:center;
+                    justify-content:center;height:100vh;margin:0"><div>Thor Screen is starting&hellip;</div>
+                    <script>setTimeout(function(){ location.href = "$URL" }, 1500)</script></body></html>"""
+                view.loadDataWithBaseURL(URL, html, "text/html", "utf-8", null)
+            }
+        }
+        visibility = if (System.currentTimeMillis() - aliveAt <= QUIET_MS) View.VISIBLE else View.GONE
+        pageView = java.lang.ref.WeakReference(this)
+        loadUrl(URL)
+    }
+}

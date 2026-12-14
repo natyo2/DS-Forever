@@ -127,6 +127,21 @@ class IMEInputReceiver(
         val requiresShift: Boolean,
     )
 
+    /** Thor Screen fork: [typeText] on the CALLER's thread, done when it returns (a chat line's Enter must come after its last letter) */
+    fun typeTextNow(text: CharSequence) {
+        val chars = text.toString()
+        var i = 0
+        while (i < chars.length) {
+            val cp = Character.codePointAt(chars, i)
+            i += Character.charCount(cp)
+            when (com.winlator.xserver.TextKeysym.route(cp, cp <= 0xFFFF && charToKeyDispatch(cp.toChar()) != null)) {
+                com.winlator.xserver.TextKeysym.Route.KEY -> sendCharacterToGame(cp.toChar())
+                com.winlator.xserver.TextKeysym.Route.TEXT -> sendTextCharacter(cp)
+                com.winlator.xserver.TextKeysym.Route.SKIP -> Unit
+            }
+        }
+    }
+
     fun typeText(text: CharSequence) {
         val chars = text.toString()
         typer.execute {

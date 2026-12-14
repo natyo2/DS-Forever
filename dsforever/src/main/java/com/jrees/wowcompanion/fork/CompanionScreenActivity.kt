@@ -70,6 +70,7 @@ class CompanionScreenActivity : Activity(), HostShell {
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         board(s.boardWanted)
+        s.thorWanted?.let { thor(it) }
         s.pageWanted?.let { page(it) }
         // #232 review: a Back that reaches this window (it holds the focus while a text field types) never closes it. onBackPressed
         // below covers Android 13-15; from Android 16 an app targeting API 36 gets no onBackPressed and the system would finish it
@@ -132,11 +133,19 @@ class CompanionScreenActivity : Activity(), HostShell {
     private val pageSlot by lazy { BottomPageSlot({ v -> addContentView(v, BottomPageSlot.FILL) }, { typer.typing }, { on -> typer.focusable(on) }) }
     fun page(make: ((android.content.Context) -> View)?) { if (host != null) pageSlot.show(this, make) }
 
+    /** the Thor Screen page ([DsForeverScreen.thorPage]): over the host, this task not focusable but while it types */
+    private var thorView: View? = null
+    fun thor(make: ((android.content.Context) -> View)?) {
+        thorView?.let { v -> (v.parent as? android.view.ViewGroup)?.removeView(v); (v as? android.webkit.WebView)?.destroy() }
+        thorView = if (host != null) make?.invoke(this)?.also { addContentView(it, BottomPageSlot.FILL) } else null
+    }
+    fun thorTyping(on: Boolean) { if (thorView?.visibility == View.VISIBLE && on != typer.typing && !pageSlot.up) typer.focusable(on) }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // #230: timed as the Presentation's touches (the bottom window's)
         val start = SystemClock.uptimeMillis()
         try {
-            if (host != null && !pageSlot.up) typer.touch(ev)
+            if (host != null && !pageSlot.up && thorView?.visibility != View.VISIBLE) typer.touch(ev)
             return super.dispatchTouchEvent(ev)
         } finally {
             runCatching { com.jrees.wowcompanion.TouchLag.note(com.jrees.wowcompanion.TouchLag.BOTTOM, ev.actionMasked, ev.eventTime, start, SystemClock.uptimeMillis()) }
