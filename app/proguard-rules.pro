@@ -87,3 +87,8 @@
 # (Java_app_gamenative_ui_screen_wow_VulkanBcProbe_read); R8 must keep the class and its native under their own names
 -keep class app.gamenative.ui.screen.wow.VulkanBcProbe { native <methods>; }
 -keepclasseswithmembernames,includedescriptorclasses class app.gamenative.ui.screen.wow.VulkanBcProbe { native <methods>; }
+
+# Thor Screen fork: the ThorScreen service (Python) calls ThorHost's static functions by name (android/host/thorscreen_host.py), and
+# the page calls its `Thor` bridge by name
+-keep class app.thorscreen.ThorHost { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

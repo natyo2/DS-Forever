@@ -50,5 +50,7 @@ object ThorAddon {
 
     internal fun hostLua(skip: List<String>): String =
         "-- ThorScreen / Host.lua (written by the Thor Screen app at each Play): the keys of Keys.lua's POOL this launcher cannot press\n" +
-            "TS_HOST_SKIP = { " + skip.joinToString(", ") { "[\"$it\"] = true" } + " }\n"
+            "TS_HOST_SKIP = { " + skip.joinToString(", ") { "[\"$it\"] = true" } + " }\n" +
+            "-- the log is flushed (about 60 KB of padding each time) at most this often, in seconds: the game's log is on slow storage here\n" +
+            "TS_HOST_FLUSH_GAP = 1.0\n"
 }

@@ -67,7 +67,16 @@ object ThorHost {
         if (v.visibility == want) return
         if (!on) runCatching { DsForeverScreen.current?.thorTyping(false) }
         v.visibility = want
+        under(v, shown = !on)
         Log.i(TAG, if (on) "the page shows (the add-on speaks)" else "the page is out of view (no word from the add-on)")
+    }
+
+    /** the launcher's own bottom screen under the page is not drawn while the page covers it (its animations cost the game frames) */
+    private fun under(page: View, shown: Boolean) {
+        val parent = page.parent as? android.view.ViewGroup ?: return
+        for (i in 0 until parent.childCount) parent.getChildAt(i).let { c ->
+            if (c !== page && c !is WebView) c.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     // ------------------------------------------------------------------ the game screen comes and goes (main thread)
@@ -87,6 +96,7 @@ object ThorHost {
     fun gameDown() {
         xs = null; typer = null; aliveAt = 0L
         main.removeCallbacks(watch)
+        pageView?.get()?.let { under(it, shown = true) }
         runCatching { DsForeverScreen.current?.thorPage(null) }
         pageView = null
         Log.i(TAG, "game down")
@@ -259,6 +269,7 @@ object ThorHost {
         }
         visibility = if (System.currentTimeMillis() - aliveAt <= QUIET_MS) View.VISIBLE else View.GONE
         pageView = java.lang.ref.WeakReference(this)
+        if (visibility == View.VISIBLE) main.post { under(this, shown = false) }
         loadUrl(URL)
     }
 }
