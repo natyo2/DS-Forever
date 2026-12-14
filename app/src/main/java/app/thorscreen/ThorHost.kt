@@ -177,7 +177,15 @@ object ThorHost {
         for (n in 6..12) runCatching { put("F$n", XKeycode.valueOf("KEY_F$n")) }
         put("[", XKeycode.KEY_BRACKET_LEFT); put("]", XKeycode.KEY_BRACKET_RIGHT); put("\\", XKeycode.KEY_BACKSLASH)
         put(";", XKeycode.KEY_SEMICOLON); put(",", XKeycode.KEY_COMMA); put(".", XKeycode.KEY_PERIOD)
+        // [EXTRA]: beyond the add-on's own pool
+        put("'", XKeycode.KEY_APOSTROPHE); put("`", XKeycode.KEY_GRAVE)
+        put("G", XKeycode.KEY_G); put("J", XKeycode.KEY_J); put("Y", XKeycode.KEY_Y)
     }
+    /** more keys the add-on may take here, after its own pool (it only takes one whose plain key and Ctrl chord do nothing in the
+     *  game): one key of its pool cannot be pressed ([UNPRESSABLE]) and its free keys had only just been enough. Written into the
+     *  installed add-on's Host.lua ([ThorAddon]) and told to the service ([extraKeys]) */
+    val EXTRA = listOf("'", "`", "G", "J", "Y")
+    @JvmStatic fun extraKeys(): Array<String> = EXTRA.toTypedArray()
     /** the keys of the add-on's POOL that cannot be pressed here: written into the installed add-on's Host.lua ([ThorAddon]) */
     val UNPRESSABLE = listOf("NUMPADDECIMAL")
 

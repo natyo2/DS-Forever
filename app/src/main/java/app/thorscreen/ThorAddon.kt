@@ -23,7 +23,7 @@ object ThorAddon {
         val fresh = File(addons, "ThorScreen.tsnew").apply { deleteRecursively() }
         ThorHost.copyAssets(ctx.applicationContext, "thorscreen/addon/ThorScreen", fresh)
         check(File(fresh, "ThorScreen.toc").isFile) { "the add-on is not in this build" }
-        File(fresh, "Host.lua").writeText(hostLua(ThorHost.UNPRESSABLE))
+        File(fresh, "Host.lua").writeText(hostLua(ThorHost.UNPRESSABLE, ThorHost.EXTRA))
         val old = File(addons, "ThorScreen.tsold").apply { deleteRecursively() }
         if (dest.exists()) check(dest.renameTo(old)) { "the installed add-on could not be replaced" }
         if (!fresh.renameTo(dest)) { old.renameTo(dest); error("the add-on could not be put in place") }
@@ -48,9 +48,11 @@ object ThorAddon {
         return n
     }
 
-    internal fun hostLua(skip: List<String>): String =
+    internal fun hostLua(skip: List<String>, extra: List<String>): String =
         "-- ThorScreen / Host.lua (written by the Thor Screen app at each Play): the keys of Keys.lua's POOL this launcher cannot press\n" +
             "TS_HOST_SKIP = { " + skip.joinToString(", ") { "[\"$it\"] = true" } + " }\n" +
             "-- the log is flushed (about 60 KB of padding each time) at most this often, in seconds: the game's log is on slow storage here\n" +
-            "TS_HOST_FLUSH_GAP = 1.0\n"
+            "TS_HOST_FLUSH_GAP = 1.0\n" +
+            "-- more keys this launcher can press, offered to Keys.lua after its own pool\n" +
+            "TS_HOST_EXTRA = { " + extra.joinToString(", ") { "\"$it\"" } + " }\n"
 }
