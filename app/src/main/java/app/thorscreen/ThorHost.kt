@@ -342,7 +342,11 @@ object ThorHost {
     } ?: false
 
     /** the add-on's heartbeat: the game is in the world. The launcher's own bookkeeping, which DS Forever's add-ons fed before: the
-     *  saved sign-in's file goes once the world is reached, and the game's life is noted */
+     *  saved sign-in's file goes once the world is reached, and the game's life is noted.
+     *  NOT the world while a sign-in file waits unread and the game's traffic has stopped, or the run has not been in the world yet
+     *  (2026-12-16 00:45, Wi-Fi down: the add-on spoke on for the half minute the game took to notice, each word deleted the
+     *  re-login file written 5 s before, and the login screen came up with none; and at each Play an old word said "in the world"
+     *  a second after the start) */
     @JvmStatic fun alive() {
         val now = System.currentTimeMillis()
         aliveAt = now
@@ -350,7 +354,11 @@ object ThorHost {
         if (now - hooksAt < 5_000) return
         hooksAt = now
         main.post {
-            runCatching { if (com.jrees.wowcompanion.LauncherHooks.pkg != null) com.jrees.wowcompanion.NativeLogin.worldSeen() }
+            runCatching {
+                val login = com.jrees.wowcompanion.NativeLogin
+                val waiting = login.active && !login.consumed && (login.trafficQuiet || !login.inWorldThisRun)
+                if (com.jrees.wowcompanion.LauncherHooks.pkg != null && !waiting) login.worldSeen()
+            }
             runCatching { com.jrees.wowcompanion.GameLife.inWorld() }
         }
     }
