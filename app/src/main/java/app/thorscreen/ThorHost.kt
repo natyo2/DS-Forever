@@ -51,33 +51,35 @@ object ThorHost {
     val DEV = File(android.os.Environment.getExternalStorageDirectory(), "ThorScreen-dev")
 
     /**
-     * THE SCREENS AT 60 HZ WHILE THE GAME IS UP (measured 2026-12-15: 30 game frames doubled to 60 come out in uneven pairs, 8 ms then
-     * 25 ms, on a 120 Hz screen and feel like 30; at 60 Hz every frame is 16.7 ms apart). Android's own two settings, the values before
-     * kept and put back when the game goes ([refreshBack]; also at the next app start if the app was killed with the game up). Needs
-     * WRITE_SECURE_SETTINGS (as [ThorDebug]); without it nothing changes.
+     * THE GAME'S SCREEN AT 60 HZ WHILE THE GAME IS UP (measured 2026-12-15: 30 game frames doubled to 60 come out in uneven pairs, 8 ms
+     * then 25 ms, on a 120 Hz screen and feel like 30; at 60 Hz every frame is 16.7 ms apart). The game's own window asks for the
+     * screen's 60 Hz mode of the same size (WindowManager's preferredDisplayModeId: no permission needed) and stops asking when the game
+     * goes, so every other app keeps the screen's own rate. Android only follows it while its "min refresh rate" setting is 60 or
+     * lower (set once from the PC: settings put system min_refresh_rate 60.0; an app may not write it, tried in 1667).
      */
     private const val GAME_HZ = 60f
-    private val RATE_KEYS = listOf("peak_refresh_rate", "min_refresh_rate")
+    private var rateWindow: java.lang.ref.WeakReference<android.view.Window>? = null
+    private fun activityOf(ctx: Context?): android.app.Activity? {
+        var c = ctx
+        while (c is android.content.ContextWrapper) { if (c is android.app.Activity) return c; c = c.baseContext }
+        return null
+    }
     private fun refreshGame(ctx: Context) = runCatching {
-        val cr = ctx.applicationContext.contentResolver
-        val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
-        if (!sp.contains("rate-was-" + RATE_KEYS[0])) {
-            val e = sp.edit()
-            for (k in RATE_KEYS) e.putFloat("rate-was-$k", android.provider.Settings.System.getFloat(cr, k, 120f))
-            e.apply()
-        }
-        for (k in RATE_KEYS) android.provider.Settings.System.putFloat(cr, k, GAME_HZ)
-        Log.i(TAG, "screens at $GAME_HZ Hz for the game")
+        val act = activityOf(ctx) ?: error("no activity")
+        @Suppress("DEPRECATION")
+        val d = if (android.os.Build.VERSION.SDK_INT >= 30) act.display else act.windowManager.defaultDisplay
+        val now = d!!.mode
+        val mode = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .minByOrNull { Math.abs(it.refreshRate - GAME_HZ) } ?: error("no mode")
+        val w = act.window
+        w.attributes = w.attributes.apply { preferredDisplayModeId = mode.modeId }
+        rateWindow = java.lang.ref.WeakReference(w)
+        Log.i(TAG, "the game's screen is asked for ${mode.refreshRate} Hz (mode ${mode.modeId}; it was at ${now.refreshRate})")
     }.onFailure { Log.i(TAG, "refresh rate left alone: ${it.message}") }
 
     fun refreshBack(ctx: Context) = runCatching {
-        val cr = ctx.applicationContext.contentResolver
-        val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
-        if (!sp.contains("rate-was-" + RATE_KEYS[0])) return@runCatching
-        val e = sp.edit()
-        for (k in RATE_KEYS) { android.provider.Settings.System.putFloat(cr, k, sp.getFloat("rate-was-$k", 120f)); e.remove("rate-was-$k") }
-        e.apply()
-        Log.i(TAG, "screens back at their own refresh rate")
+        rateWindow?.get()?.let { w -> w.attributes = w.attributes.apply { preferredDisplayModeId = 0 } }
+        rateWindow = null
     }.onFailure { Log.i(TAG, "refresh rate not put back: ${it.message}") }
 
     /** the top screen's touch is a click where the finger is, set ONCE per container (the quick menu's switch changes it after) */

@@ -419,6 +419,7 @@ object LauncherSetup {
      * or a set removed again and again (the loop). Null = fine / not known.
      */
     fun problem(ctx: Context): String? {
+        if (noAddons) return null                        // Thor Screen fork: the set is not installed, so nothing about it is a problem
         last?.let { return it.why }
         return runCatching { problemOf(JSONObject(File(ctx.filesDir, STATE).readText())) }.getOrNull()
     }

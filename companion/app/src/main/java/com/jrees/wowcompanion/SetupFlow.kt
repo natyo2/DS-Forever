@@ -565,7 +565,7 @@ object SetupFlow {
                 (i.dependencies?.let { "; $it" } ?: ""), if (i.addonsInstalled) Mark.OK else Mark.WAIT))
         // 2026-11-24 (the user: "show the bar and build on the first screen if people wait there"): it builds here now, so the row no
         // longer says it waits for the game to close
-        i.indoor?.let { add(if (i.indoorDone) Check(indoorDoneRow(it), Mark.OK) else Check("$INDOOR_ROW: $it", Mark.OPTIONAL)) }
+        if (!LauncherSetup.noAddons) i.indoor?.let { add(if (i.indoorDone) Check(indoorDoneRow(it), Mark.OK) else Check("$INDOOR_ROW: $it", Mark.OPTIONAL)) }
         i.client?.let { add(Check("Client build: $it", if (i.gameOutdated == null) Mark.OK else Mark.BAD)) }
             ?: run { if (i.updateCheckFailed) add(Check("Client build: update check failed", Mark.BAD)) }
         // the app's own update: optional, never a warning (an update waits for the player's press on the bottom screen)
