@@ -39,8 +39,14 @@ object ThorDebug {
     fun keep() {
         val app = appCtx ?: return
         val off = runCatching { Settings.Global.getInt(app.contentResolver, "adb_wifi_enabled", 0) == 0 }.getOrDefault(false)
-        if (off) on(app)
+        // not while adb already listens on its fixed port (the PC's `adb tcpip 5555`, there until a reboot): switching wireless
+        // debugging on restarts adbd, which cut the PC's transfers on that port at every Wi-Fi roam (seen 2026-12-15)
+        if (off && !fixedPortUp()) on(app)
     }
+
+    private fun fixedPortUp(): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", 5555), 400); true }
+    }.getOrDefault(false)
 
     @JvmStatic fun on(ctx: Context) {
         if (busy) return
