@@ -35,6 +35,8 @@ class PluviaApp : Application() {
         super.onCreate()
         instance = this
         com.jrees.wowcompanion.ArtHarvest.off = true      // Thor Screen fork: no DS Forever art step before Play
+        com.jrees.wowcompanion.PolestarGuide.neverAsk = true   // Thor Screen fork: none of DS Forever's own add-on questions
+        app.thorscreen.ThorDebug.on(this)                 // Thor Screen fork: wireless debugging on, its address told to the PC
         android.system.Os.setenv("EVSHIM_BASE_PATH", filesDir.absolutePath, true)
 
         if (BuildConfig.DEBUG) {

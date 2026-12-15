@@ -476,7 +476,7 @@ object SetupFlow {
                 listOf(Button("Enter login", Action.ENTER_LOGIN), Button("Play without", Action.SKIP_LOGIN)))
             // the user, 2026-11-12: the Polestar quest guide, asked once (a title and two buttons: the terse rule); never holds Play.
             // Not answered: Polestar stays as it is (fetched ahead, not moved in) and the question comes back at the next start
-            i.polestarAsk -> Prompt("polestar", PolestarGuide.TITLE, "",
+            i.polestarAsk && !PolestarGuide.neverAsk -> Prompt("polestar", PolestarGuide.TITLE, "",
                 listOf(Button("Yes", Action.POLESTAR_YES), Button("No", Action.POLESTAR_NO)))
             else -> null
         }

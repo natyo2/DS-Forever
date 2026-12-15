@@ -40,6 +40,53 @@ import java.util.concurrent.TimeUnit
 object ThorHost {
     private const val TAG = "ThorScreen"
     const val PORT = 47810
+    /** nothing is fetched into the game's add-ons by the launcher (QuestieDB, Polestar, its third-party set) */
+    const val NO_ADDON_DOWNLOADS = true
+    /**
+     * THE DEVELOPMENT FOLDER on shared storage, filled from the PC over adb, so a change to the page, the add-on or the service needs no
+     * new APK (the user, 2026-12-15: "having to send a 200 megabyte APK on every update is gonna be very slow"). Whatever is there wins
+     * over this APK's own copy: `web/` + `data/` (the page; both or neither), `py/` (thorscreen.py and its modules), `addon/ThorScreen`
+     * (installed at Play), `pc.txt` ([ThorDebug]), `settings.txt` + `Lossless.dll` ([devSettings]). Absent = the APK's copies.
+     */
+    val DEV = File(android.os.Environment.getExternalStorageDirectory(), "ThorScreen-dev")
+
+    /** the top screen's touch is a click where the finger is, set ONCE per container (the quick menu's switch changes it after) */
+    fun touchDefault(ctx: Context, container: com.winlator.container.Container): Boolean {
+        val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
+        val key = "touch-default-" + container.id
+        if (sp.getBoolean(key, false)) return false
+        runCatching {
+            if (!container.isTouchscreenMode) { container.setTouchscreenMode(true); container.saveData() }
+            sp.edit().putBoolean(key, true).apply()
+            Log.i(TAG, "top-screen touch: direct taps set for container ${container.id}")
+        }.onFailure { Log.w(TAG, "top-screen touch: ${it.message}") }
+        return true
+    }
+
+    /**
+     * [DEV]/settings.txt ("key=value" lines), read before every Play: `framegen=on|off`, `multiplier=2..4`, `limit=30|40|60|0` (the
+     * launcher's own frame limit; 0 = off); and [DEV]/Lossless.dll (the player's own, from their Lossless Scaling) is taken in when it
+     * is not the copy already held. DS Forever's own Settings rows for these sit on its bottom screen, which is not shown here.
+     */
+    fun devSettings(ctx: Context): String = runCatching {
+        val fg = com.jrees.wowcompanion.FrameGen
+        fg.init(ctx)
+        val said = ArrayList<String>()
+        val dll = File(DEV, "Lossless.dll")
+        if (dll.isFile && fg.dllFile()?.let { it.isFile && it.length() == dll.length() } != true)
+            said += "Lossless.dll: " + dll.inputStream().use { fg.importFrom(it) }
+        val f = File(DEV, "settings.txt")
+        if (f.isFile) for (line in f.readLines()) {
+            val k = line.substringBefore('=').trim().lowercase()
+            val v = line.substringAfter('=', "").trim().lowercase()
+            when (k) {
+                "framegen" -> { fg.enabled = v == "on"; said += "frame generation ${if (fg.enabled) "on" else "off"}" }
+                "multiplier" -> v.toIntOrNull()?.let { fg.multiplier = it; said += "x${fg.multiplier}" }
+                "limit" -> v.toIntOrNull()?.takeIf { it in fg.LIMITS }?.let { if (fg.fpsLimit != it) fg.askLimit(it); said += "limit $it" }
+            }
+        }
+        if (said.isEmpty()) "" else "Thor Screen settings: " + said.joinToString(", ")
+    }.getOrElse { "Thor Screen settings not read: ${it.message}" }.also { if (it.isNotEmpty()) Log.i(TAG, it) }
     private const val URL = "http://127.0.0.1:$PORT/"
 
     private val main = Handler(Looper.getMainLooper())
@@ -123,6 +170,10 @@ object ThorHost {
                 set("THORSCREEN_PORT", PORT.toString())
                 set("THORSCREEN_BIND", "127.0.0.1")
                 set("THORSCREEN_ALLOW", "127.0.0.0/8")
+                if (File(DEV, "py/thorscreen.py").isFile) {
+                    py.getModule("sys").get("path")!!.callAttr("insert", 0, File(DEV, "py").path)
+                    Log.i(TAG, "the service comes from $DEV/py")
+                }
                 Log.i(TAG, "service starting: log $log")
                 py.getModule("thorscreen").callAttr("main")          // serves until the process ends
                 Log.w(TAG, "the service returned (port $PORT in use?)")
@@ -136,6 +187,10 @@ object ThorHost {
     /** the page's files and the icon names, out of the APK's assets (thorscreen/web, thorscreen/data) into the app's own files, once per
      *  installed build */
     private fun unpack(app: Context): File {
+        if (File(DEV, "web/index.html").isFile && File(DEV, "data").isDirectory) {
+            Log.i(TAG, "the page comes from $DEV")
+            return DEV
+        }
         val home = File(app.filesDir, "thorscreen/home")
         val stamp = File(home, ".stamp")
         val want = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString() }.getOrDefault("0")
@@ -256,6 +311,9 @@ object ThorHost {
         addJavascriptInterface(object {
             /** the page's Close (and its own "the game is gone" close): here the page stays, the game's end takes it down */
             @JavascriptInterface fun close() {}
+            /** wireless debugging on (again), its address told to the PC; the address found so far ("" = none yet) */
+            @JavascriptInterface fun debug(): String { ThorDebug.on(ctx); return ThorDebug.address() }
+            @JavascriptInterface fun debugAddress(): String = ThorDebug.address()
             @JavascriptInterface fun typing(on: Boolean) {
                 main.post {
                     runCatching { DsForeverScreen.current?.thorTyping(on) }

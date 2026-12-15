@@ -541,6 +541,9 @@ fun XServerScreen(
     var showPhysicalControllerDialog by remember { mutableStateOf(false) }
     var showTouchGestureDialog by remember { mutableStateOf(false) }
     var showShooterModeDialog by remember(container.id) { mutableStateOf(false) }
+    // Thor Screen fork: a tap on the top screen is a click WHERE THE FINGER IS (as it is when the game is streamed from the PC), not
+    // the track pad's moves of a centred cursor; set once per container, the quick menu's switch still changes it afterwards
+    remember(container.id) { app.thorscreen.ThorHost.touchDefault(context, container) }
     var isTouchscreenModeActive by remember { mutableStateOf(container.isTouchscreenMode) }
     var isShooterModeActive by remember(container.id) { mutableStateOf(container.isShooterMode) }
     var currentGestureConfig by remember {

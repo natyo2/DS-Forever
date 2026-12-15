@@ -699,6 +699,9 @@ fun WoWForeverScreen(
     // Background, once per launcher run; it never blocks Play and says what it did on the top screen
     LaunchedEffect(artReady, files.hasStorageAccess, gamePath) {
         if (!artReady || !files.hasStorageAccess || filesMissing || dependencies != null) return@LaunchedEffect
+        // Thor Screen fork: nothing is fetched into the game's add-ons by the app (QuestieDB, Polestar, the third-party set): the
+        // add-ons are the ones put there from the PC
+        if (app.thorscreen.ThorHost.NO_ADDON_DOWNLOADS) { dependencies = "Add-ons: left as they are"; return@LaunchedEffect }
         dependencies = "QuestieDB: checking for the latest"
         depsRunning = true
         try {
@@ -1471,6 +1474,7 @@ private fun prepareLaunch(context: Context, gameRoot: File, detected: GpuProfile
     onStatus(com.jrees.wowcompanion.LauncherSetup.run(context, File(gameRoot, product.flavorDir)))
     // Thor Screen fork: the ThorScreen add-on in, DS Forever's own add-ons set aside (app.thorscreen.ThorAddon)
     onStatus(app.thorscreen.ThorAddon.install(context, File(gameRoot, product.flavorDir)))
+    app.thorscreen.ThorHost.devSettings(context).takeIf { it.isNotEmpty() }?.let { onStatus(it) }
     if (!arm64Exe.exists()) {
         try {
             WowClientDownloader.download(gameRoot, com.jrees.wowcompanion.GameRegion.chosen(context), onStatus)

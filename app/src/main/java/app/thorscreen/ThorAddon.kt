@@ -21,7 +21,9 @@ object ThorAddon {
         val moved = setAside(addons, File(flavorRoot, "Interface/$OFF_DIR"))
         val dest = File(addons, "ThorScreen")
         val fresh = File(addons, "ThorScreen.tsnew").apply { deleteRecursively() }
-        ThorHost.copyAssets(ctx.applicationContext, "thorscreen/addon/ThorScreen", fresh)
+        val dev = File(ThorHost.DEV, "addon/ThorScreen")
+        if (File(dev, "ThorScreen.toc").isFile) { dev.copyRecursively(fresh, overwrite = true); Log.i(TAG, "the add-on comes from $dev") }
+        else ThorHost.copyAssets(ctx.applicationContext, "thorscreen/addon/ThorScreen", fresh)
         check(File(fresh, "ThorScreen.toc").isFile) { "the add-on is not in this build" }
         File(fresh, "Host.lua").writeText(hostLua(ThorHost.UNPRESSABLE, ThorHost.EXTRA))
         val old = File(addons, "ThorScreen.tsold").apply { deleteRecursively() }

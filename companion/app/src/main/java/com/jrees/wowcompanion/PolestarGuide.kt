@@ -55,4 +55,6 @@ object PolestarGuide {
 
     /** the prompt's words (terse: a title and two buttons, the user's terse rule) */
     const val TITLE = "Use the Polestar quest guide?"
+    /** Thor Screen fork: the question is never put (DS Forever's own bottom screen is not used in game) */
+    @Volatile @JvmStatic var neverAsk = false
 }
