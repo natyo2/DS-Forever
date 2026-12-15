@@ -33,6 +33,7 @@ object ThorDebug {
     @JvmStatic fun address(): String = last
 
     @Volatile private var appCtx: Context? = null
+    @Volatile private var keeper = false
 
     /** called now and then while the game is up: Android switched wireless debugging off (a Wi-Fi change) -> on again, told again */
     fun keep() {
@@ -46,6 +47,10 @@ object ThorDebug {
         busy = true
         val app = ctx.applicationContext
         appCtx = app
+        if (!keeper) {                                   // for as long as the app lives, game up or not: off -> on again, told again
+            keeper = true
+            Thread({ while (true) { Thread.sleep(15_000); runCatching { keep() } } }, "thorscreen-debug-keep").apply { isDaemon = true }.start()
+        }
         Thread({
             try {
                 runCatching {
