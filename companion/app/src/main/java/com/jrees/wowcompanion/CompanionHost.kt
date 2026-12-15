@@ -5036,7 +5036,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             }
             // 2026-11-13: a known cause (a failed install, the log or the add-ons gone private) is said on Home; none known = the
             // notice waits for a Start press (the player may still be at character select) or the start screen's line says it
-            if (cause != null && cause != silenceCause) { silenceCause = cause; addonsNotice("the add-ons' silence") }
+            if (!LauncherSetup.noAddons && cause != null && cause != silenceCause) { silenceCause = cause; addonsNotice("the add-ons' silence") }
         }
         startAddonsStep()
     }

@@ -50,6 +50,36 @@ object ThorHost {
      */
     val DEV = File(android.os.Environment.getExternalStorageDirectory(), "ThorScreen-dev")
 
+    /**
+     * THE SCREENS AT 60 HZ WHILE THE GAME IS UP (measured 2026-12-15: 30 game frames doubled to 60 come out in uneven pairs, 8 ms then
+     * 25 ms, on a 120 Hz screen and feel like 30; at 60 Hz every frame is 16.7 ms apart). Android's own two settings, the values before
+     * kept and put back when the game goes ([refreshBack]; also at the next app start if the app was killed with the game up). Needs
+     * WRITE_SECURE_SETTINGS (as [ThorDebug]); without it nothing changes.
+     */
+    private const val GAME_HZ = 60f
+    private val RATE_KEYS = listOf("peak_refresh_rate", "min_refresh_rate")
+    private fun refreshGame(ctx: Context) = runCatching {
+        val cr = ctx.applicationContext.contentResolver
+        val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
+        if (!sp.contains("rate-was-" + RATE_KEYS[0])) {
+            val e = sp.edit()
+            for (k in RATE_KEYS) e.putFloat("rate-was-$k", android.provider.Settings.System.getFloat(cr, k, 120f))
+            e.apply()
+        }
+        for (k in RATE_KEYS) android.provider.Settings.System.putFloat(cr, k, GAME_HZ)
+        Log.i(TAG, "screens at $GAME_HZ Hz for the game")
+    }.onFailure { Log.i(TAG, "refresh rate left alone: ${it.message}") }
+
+    fun refreshBack(ctx: Context) = runCatching {
+        val cr = ctx.applicationContext.contentResolver
+        val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
+        if (!sp.contains("rate-was-" + RATE_KEYS[0])) return@runCatching
+        val e = sp.edit()
+        for (k in RATE_KEYS) { android.provider.Settings.System.putFloat(cr, k, sp.getFloat("rate-was-$k", 120f)); e.remove("rate-was-$k") }
+        e.apply()
+        Log.i(TAG, "screens back at their own refresh rate")
+    }.onFailure { Log.i(TAG, "refresh rate not put back: ${it.message}") }
+
     /** the top screen's touch is a click where the finger is, set ONCE per container (the quick menu's switch changes it after) */
     fun touchDefault(ctx: Context, container: com.winlator.container.Container): Boolean {
         val sp = ctx.applicationContext.getSharedPreferences("thorscreen", Context.MODE_PRIVATE)
@@ -95,6 +125,7 @@ object ThorHost {
     @Volatile private var xs: XServer? = null
     @Volatile private var typer: IMEInputReceiver? = null
     @Volatile private var started = false
+    @Volatile private var appCtx: Context? = null
     @Volatile private var aliveAt = 0L
     @Volatile private var hooksAt = 0L
     private var pageView: java.lang.ref.WeakReference<View>? = null
@@ -138,6 +169,8 @@ object ThorHost {
         xs = xServer
         typer = runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
         start(context.applicationContext)
+        appCtx = context.applicationContext
+        refreshGame(context)
         val shown = runCatching { DsForeverScreen.current?.thorPage { ctx -> page(ctx) } }
             .onFailure { Log.w(TAG, "the page could not be shown: ${it.message}", it) }.getOrNull()
         Log.i(TAG, "game up (bottom window: ${shown ?: "no launcher screen"})")
@@ -148,6 +181,7 @@ object ThorHost {
     fun gameDown() {
         xs = null; typer = null; aliveAt = 0L
         com.jrees.wowcompanion.SetupBridge.holdOff = false
+        appCtx?.let { refreshBack(it) }
         main.removeCallbacks(watch)
         pageView?.get()?.let { under(it, shown = true) }
         runCatching { DsForeverScreen.current?.thorPage(null) }

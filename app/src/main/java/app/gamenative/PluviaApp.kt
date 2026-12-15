@@ -36,6 +36,8 @@ class PluviaApp : Application() {
         instance = this
         com.jrees.wowcompanion.ArtHarvest.off = true      // Thor Screen fork: no DS Forever art step before Play
         com.jrees.wowcompanion.PolestarGuide.neverAsk = true   // Thor Screen fork: none of DS Forever's own add-on questions
+        com.jrees.wowcompanion.LauncherSetup.noAddons = true   // ... nor its add-ons, their notices, or the indoor maps built for them
+        app.thorscreen.ThorHost.refreshBack(this)         // a game run that ended without its game-down (the app killed): 120 Hz back
         app.thorscreen.ThorDebug.on(this)                 // Thor Screen fork: wireless debugging on, its address told to the PC
         android.system.Os.setenv("EVSHIM_BASE_PATH", filesDir.absolutePath, true)
 

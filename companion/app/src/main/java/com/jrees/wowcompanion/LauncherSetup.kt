@@ -49,6 +49,9 @@ object LauncherSetup {
      */
     private val FPS_PAIR = listOf("useMaxFPS" to "1", "maxFPS" to "40")
 
+    /** Thor Screen fork: DS Forever's own add-ons are never installed, their silence is no notice, no indoor maps are built for them */
+    @Volatile @JvmStatic var noAddons = false
+
     /** the last run's outcome in this process (null = not run since the app started: [problem] reads the kept state) */
     @Volatile var last: Outcome? = null
 
@@ -227,7 +230,10 @@ object LauncherSetup {
         if (appSet != null) com.jrees.wowcompanion.stream.BridgeProtocol.addonSet = appSet   // told to Desktop on hello (its update check)
         val want = manifest.filter { it.length > 34 && !it.startsWith("set ") }.map { it.substring(0, 32) to it.substring(34).trim() }
         val state = File(ctx.filesDir, STATE)
-        val o = install(File(root, "Interface/AddOns"), want, appSet, state, System.currentTimeMillis(),
+        // Thor Screen fork ([noAddons]): DS Forever's own add-ons are not put into the game at all (its bottom screen is not used in
+        // game); only Config.wtf's keys below are still seen to (developerLog among them: the ThorScreen add-on speaks through the log)
+        val o = if (noAddons) Outcome(true, "DS Forever add-ons: not installed (Thor Screen)")
+        else install(File(root, "Interface/AddOns"), want, appSet, state, System.currentTimeMillis(),
             backup = { File("/sdcard/WowCompanion/setup/launcher-${System.currentTimeMillis()}") }) { rel ->
             ctx.assets.open("companion/addons/$rel").use { it.readBytes() }
         }

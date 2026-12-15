@@ -422,6 +422,7 @@ object IndoorSchedulerStep : ArtHarvest.Step {
     override fun run(job: ArtHarvest.Job) = start(job.ctx)
 
     fun start(context: Context) = synchronized(this) {
+        if (LauncherSetup.noAddons) return@synchronized      // Thor Screen fork: the indoor maps are for DS Forever's own bottom screen
         stopping = false
         if (thread != null) { again = true; return }
         val ctx = context.applicationContext
