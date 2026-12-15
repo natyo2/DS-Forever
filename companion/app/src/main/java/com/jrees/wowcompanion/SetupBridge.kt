@@ -89,7 +89,14 @@ object SetupBridge {
     fun blockGameA(): Boolean = holdsGamePad()
 
     /** a pop-up of ours asks for a press with the game up: A, B and the D-pad are held back from the game (PopupHold) */
-    fun holdsGamePad(): Boolean = PopupHold.holds(signIn, LauncherHooks.gameUp(), loginFormOpen, noticeAsking) || wheelHolds()
+    fun holdsGamePad(): Boolean = !holdOff && (PopupHold.holds(signIn, LauncherHooks.gameUp(), loginFormOpen, noticeAsking) || wheelHolds())
+
+    /**
+     * Thor Screen fork: while the ThorScreen page covers the bottom screen, no pop-up of the launcher's can be seen or answered there,
+     * so none may hold A, B and the D-pad back from the game (the user, 2026-12-15: "my A and B button ... have stopped being
+     * recognised": a pop-up asking under the page had held them)
+     */
+    @Volatile @JvmStatic var holdOff = false
 
     /** the context wheel's Yes / No or rename pop-up is up (PopupHold.Wheel): A, B, X, Y, the D-pad, the shoulders, Start, Select held */
     fun wheelHolds(): Boolean = PopupHold.wheel.holds(android.os.SystemClock.uptimeMillis())

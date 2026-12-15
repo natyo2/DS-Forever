@@ -32,10 +32,20 @@ object ThorDebug {
     /** the last address found ("ip:port"), "" = none yet */
     @JvmStatic fun address(): String = last
 
+    @Volatile private var appCtx: Context? = null
+
+    /** called now and then while the game is up: Android switched wireless debugging off (a Wi-Fi change) -> on again, told again */
+    fun keep() {
+        val app = appCtx ?: return
+        val off = runCatching { Settings.Global.getInt(app.contentResolver, "adb_wifi_enabled", 0) == 0 }.getOrDefault(false)
+        if (off) on(app)
+    }
+
     @JvmStatic fun on(ctx: Context) {
         if (busy) return
         busy = true
         val app = ctx.applicationContext
+        appCtx = app
         Thread({
             try {
                 runCatching {

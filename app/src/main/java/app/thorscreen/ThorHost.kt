@@ -105,6 +105,7 @@ object ThorHost {
         override fun run() {
             if (xs == null) return
             if (System.currentTimeMillis() - aliveAt > QUIET_MS) show(false)
+            ThorDebug.keep()
             main.postDelayed(this, 10_000)
         }
     }
@@ -115,6 +116,10 @@ object ThorHost {
         if (!on) runCatching { DsForeverScreen.current?.thorTyping(false) }
         v.visibility = want
         under(v, shown = !on)
+        com.jrees.wowcompanion.SetupBridge.holdOff = on         // the launcher's pop-ups hold no pad button while the page covers them
+        if (on) runCatching {
+            Log.i(TAG, "pad: sign-in ${com.jrees.wowcompanion.SetupBridge.signIn}, notice asking ${com.jrees.wowcompanion.SetupBridge.noticeAsking}")
+        }
         Log.i(TAG, if (on) "the page shows (the add-on speaks)" else "the page is out of view (no word from the add-on)")
     }
 
@@ -142,6 +147,7 @@ object ThorHost {
     /** the game screen went: no keys, and the bottom screen is the launcher's own again */
     fun gameDown() {
         xs = null; typer = null; aliveAt = 0L
+        com.jrees.wowcompanion.SetupBridge.holdOff = false
         main.removeCallbacks(watch)
         pageView?.get()?.let { under(it, shown = true) }
         runCatching { DsForeverScreen.current?.thorPage(null) }
@@ -335,7 +341,7 @@ object ThorHost {
         }
         visibility = if (System.currentTimeMillis() - aliveAt <= QUIET_MS) View.VISIBLE else View.GONE
         pageView = java.lang.ref.WeakReference(this)
-        if (visibility == View.VISIBLE) main.post { under(this, shown = false) }
+        if (visibility == View.VISIBLE) main.post { under(this, shown = false); com.jrees.wowcompanion.SetupBridge.holdOff = true }
         loadUrl(URL)
     }
 }
