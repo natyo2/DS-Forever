@@ -180,7 +180,8 @@ object ThorHost {
     /** the launcher's game screen is up with this X server */
     fun gameUp(context: Context, xServer: XServer) {
         xs = xServer
-        typer = runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
+        com.jrees.wowcompanion.MemWatch.timedOff = true
+        typer =runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
         start(context.applicationContext)
         appCtx = context.applicationContext
         gameAct = java.lang.ref.WeakReference(activityOf(context))

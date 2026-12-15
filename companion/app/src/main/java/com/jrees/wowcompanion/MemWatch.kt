@@ -429,6 +429,9 @@ object MemWatch {
         Triple(GameLife.worldNow && !GameLife.awayNow && LauncherHooks.gameUp() && !PlayGate.streamingNow(), GameLife.loadingNow, GameLife.calmMs())
     }
     @Volatile private var timedAsked = false
+    /** Thor Screen fork (2026-12-16): no timed relief (the host sets it). The low-memory killer's sweep of 02:05:05 began a second
+     *  after one, with 3.2 GB available; the bottom screen here is the Thor Screen page, and the two reliefs seen freed 54 and 72 MB */
+    @Volatile var timedOff = false
 
     /** a timed relief is due (pure: the tests): [sinceMs] since the last relief, in the world, no load up, calm long enough */
     fun timedDue(sinceMs: Long, inWorld: Boolean, loading: Boolean, calmMs: Long): Boolean =
@@ -444,7 +447,7 @@ object MemWatch {
     private fun timedTick(h: Handler) {
         val now = SystemClock.uptimeMillis()
         if (reliefAt == 0L) { reliefAt = now; return }
-        if (timedAsked) return
+        if (timedAsked || timedOff) return
         val (inWorld, loading, calm) = worldNow()
         val since = now - reliefAt
         if (!timedDue(since, inWorld, loading, calm)) return
