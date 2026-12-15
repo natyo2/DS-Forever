@@ -2638,6 +2638,7 @@ fun XServerScreen(
             com.jrees.wowcompanion.fork.DsForeverScreen.current?.attachGame(dsSink)
             // Thor Screen fork: the ThorScreen page on the bottom screen, its taps as keys into this X server
             app.thorscreen.ThorHost.gameUp(context, xServerView.getxServer())
+            app.thorscreen.ThorHost.quitGame = { onQuickMenuItemSelected(QuickMenuAction.EXIT_GAME) }
             val configuredExternalMode = ExternalDisplayInputController.fromConfig(container.externalDisplayMode)
             val swapEnabled = container.isExternalDisplaySwap
 

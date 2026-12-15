@@ -128,6 +128,17 @@ object ThorHost {
     @Volatile private var typer: IMEInputReceiver? = null
     @Volatile private var started = false
     @Volatile private var appCtx: Context? = null
+    /** the launcher's own Exit Game (its quick menu's: the game's save is written first), set by the game screen while it is up */
+    @Volatile var quitGame: (() -> Unit)? = null
+    /** the page's Quit was pressed: once the game screen has gone, the app's windows go too */
+    @Volatile private var closeAfter = false
+    private var gameAct: java.lang.ref.WeakReference<android.app.Activity>? = null
+    private fun closeApp() {
+        closeAfter = false
+        runCatching { activityOf(pageView?.get()?.context)?.finishAndRemoveTask() }
+        runCatching { gameAct?.get()?.finishAndRemoveTask() }
+        Log.i(TAG, "quit: the app's windows are closed")
+    }
     @Volatile private var aliveAt = 0L
     @Volatile private var hooksAt = 0L
     private var pageView: java.lang.ref.WeakReference<View>? = null
@@ -172,6 +183,7 @@ object ThorHost {
         typer = runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
         start(context.applicationContext)
         appCtx = context.applicationContext
+        gameAct = java.lang.ref.WeakReference(activityOf(context))
         refreshGame(context)
         val shown = runCatching { DsForeverScreen.current?.thorPage { ctx -> page(ctx) } }
             .onFailure { Log.w(TAG, "the page could not be shown: ${it.message}", it) }.getOrNull()
@@ -186,8 +198,11 @@ object ThorHost {
         appCtx?.let { refreshBack(it) }
         main.removeCallbacks(watch)
         pageView?.get()?.let { under(it, shown = true) }
-        runCatching { DsForeverScreen.current?.thorPage(null) }
-        pageView = null
+        quitGame = null
+        if (closeAfter) main.postDelayed({ closeApp() }, 1200) else {
+            runCatching { DsForeverScreen.current?.thorPage(null) }
+            pageView = null
+        }
         Log.i(TAG, "game down")
     }
 
@@ -356,6 +371,19 @@ object ThorHost {
             /** wireless debugging on (again), its address told to the PC; the address found so far ("" = none yet) */
             @JavascriptInterface fun debug(): String { ThorDebug.on(ctx); return ThorDebug.address() }
             @JavascriptInterface fun debugAddress(): String = ThorDebug.address()
+            /** the page's Quit (asked twice there): the game closed the launcher's own way, then the app ([gameDown]) */
+            @JavascriptInterface fun quit() {
+                main.post {
+                    Log.i(TAG, "quit asked on the page")
+                    closeAfter = true
+                    val q = quitGame
+                    if (q != null) runCatching { q() }.onFailure { Log.w(TAG, "quit: ${it.message}"); closeApp() } else closeApp()
+                    // a game that does not go (its own exit refused, the old close stuck): the app's windows go anyway
+                    main.postDelayed({
+                        if (closeAfter) { closeApp(); main.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 800) }
+                    }, 25_000)
+                }
+            }
             @JavascriptInterface fun typing(on: Boolean) {
                 main.post {
                     runCatching { DsForeverScreen.current?.thorTyping(on) }
