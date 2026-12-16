@@ -90,8 +90,8 @@ class BrowserLoginTest {
         assertEquals(1, Regex("""HomeLoginStore\.forAutoLogin\(""").findAll(native).count())
         assertTrue("BrowserLogin.loginFor(browserMode) { HomeLoginStore.forAutoLogin(ctx) }" in native)
         val writes = Regex("""f\.writeText\("\$\{login\.email}""").findAll(native).count()
-        assertEquals("Play, the game's window, the re-login", 3, writes)
-        assertEquals("each write's login comes through the gate", 3, Regex("""val login = savedFor\(ctx\)""").findAll(native).count())
+        assertEquals("Play, the game's window, the re-login, the Thor fork's kept file", 4, writes)
+        assertEquals("each write's login comes through the gate", 4, Regex("""val login = savedFor\(ctx\)""").findAll(native).count())
         // Play latches the mode before the login is read, and a stray file in the shadow goes
         val prepare = native.substringAfter("fun prepare(ctx: Context, gameRoot: File, flavor: String, browser: Boolean = false)")
         assertTrue(prepare.indexOf("browserMode = browser") < prepare.indexOf("val login = savedFor(ctx)"))

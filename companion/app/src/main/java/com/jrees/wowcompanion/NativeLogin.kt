@@ -320,7 +320,7 @@ object NativeLogin {
     @Volatile private var readElapsed = 0L
     /** the 20 s after this file's first read have passed: it goes. The timer and each traffic second ask (main thread) */
     private fun afterReadDue() {
-        if (!active || !consumed || !PreLoginTraffic.afterReadDue(readElapsed, android.os.SystemClock.elapsedRealtime())) return
+        if (!active || kept || !consumed || !PreLoginTraffic.afterReadDue(readElapsed, android.os.SystemClock.elapsedRealtime())) return
         logEvent("login.txt: ${AFTER_READ_MS / 1000} s after the client's first read, deleting"); clear()
     }
 
@@ -328,7 +328,7 @@ object NativeLogin {
      * THE REALM CONNECTION IN THE GAME'S LOG ([HomeLogin.realmUp]; the root probe's realm connection is CompanionHost's other way in):
      * the sign-in is done, so a file the client has read goes at once. Any thread.
      */
-    fun realmUp(src: String) = main.post { if (active && consumed) { logEvent("login.txt: the realm connection is up ($src), deleting"); clear() } }
+    fun realmUp(src: String) = main.post { if (active && consumed && !kept) { logEvent("login.txt: the realm connection is up ($src), deleting"); clear() } }
 
     /** each second's received / sent bytes, for the sign-in check (Track C: a refusal = the connection dead, a success = keepalives) */
     @Volatile var onTrafficSample: ((rxBytes: Long, txBytes: Long) -> Unit)? = null
@@ -461,7 +461,7 @@ object NativeLogin {
         }
         val wroteAt = writtenAt
         writtenAt = 0L
-        active = false
+        active = false; kept = false
         if (was) { logEvent("login.txt deleted after ${(System.currentTimeMillis() - wroteAt) / 1000} s"); changed() }
     }
 
@@ -487,6 +487,33 @@ object NativeLogin {
         lifeMs = REARM_LIFE_MS
         main.postDelayed(timeout, REARM_LIFE_MS)
         logEvent("login.txt written again ($why): waiting for the return to the login screen")
+        changed()
+    }
+
+    /**
+     * THE THOR SCREEN FORK (2026-12-16 21:06: a Wi-Fi stall dropped the game to its login screen and no file was there). On the
+     * device the game fetches its data as it is played, so the world's traffic never reads quiet and [rearm]'s 5 s never come;
+     * the add-on cannot say a disconnect either. So with [keepInWorld] this run's login.txt is written as soon as the world is
+     * reached and STAYS (private, 0600) until the game's screen goes: whenever the login screen comes up, at a disconnect or
+     * again after a sign-in that failed, the file is there. No cap and no 20 s after a read; [end] and the next [prepare] delete
+     * it. Main thread.
+     */
+    @Volatile var keepInWorld = false
+    @Volatile private var kept = false
+    fun keep() {
+        if (!keepInWorld || active || outOfWorld || !reachedWorld) return
+        val fl = flavorDir ?: return
+        val ctx = appCtx ?: return
+        val login = savedFor(ctx) ?: return
+        try {
+            val f = File(fl, FILE)
+            f.writeText("${login.email}\n${login.password}\n")
+            Os.chmod(f.absolutePath, 384)          // 0600: this app only
+        } catch (t: Throwable) { Log.w(TAG, "kept file failed: ${t.message}"); clear(); return }
+        active = true; kept = true; consumed = false; firstReadAt = 0L; writtenAt = System.currentTimeMillis(); capHeld = false
+        downloadAtRead = false; lastHeavyAt = 0L; heavyNoted = false; readMs = 0L
+        main.removeCallbacks(timeout)
+        logEvent("login.txt written for the time in the world (kept until the game's screen goes)")
         changed()
     }
 
@@ -542,6 +569,8 @@ object NativeLogin {
         markPastLogin("in the world")
         if (!reachedWorld) { reachedWorld = true; logEvent("in the world") }
         // a file the client read goes at the world, at once (a re-login file's return is worldBack's)
+        // (a kept file stays, [keep]: back in the world after its read, the next read is a first one again)
+        if (active && consumed && kept) { consumed = false; firstReadAt = 0L; logEvent("login.txt: back in the world, the kept file stays") }
         if (active && consumed && !outOfWorld) { logEvent("login.txt: in the world, deleting"); clear() }
         worldBack()
     }

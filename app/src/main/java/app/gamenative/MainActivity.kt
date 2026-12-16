@@ -305,6 +305,7 @@ class MainActivity : ComponentActivity() {
         com.jrees.wowcompanion.IndoorKeepAlive.shown(applicationContext, false, "DS Forever minimized")
         com.jrees.wowcompanion.fork.DsForeverScreen.leaveHintFor(this)
         com.jrees.wowcompanion.fork.DsForeverScreen.hideFor(this)
+        app.thorscreen.ThorHost.userLeaves(this)
         super.onUserLeaveHint()
     }
 

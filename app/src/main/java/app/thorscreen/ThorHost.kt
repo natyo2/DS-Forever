@@ -197,7 +197,10 @@ object ThorHost {
             runCatching { File(DEV, "settings.txt").readLines().any { it.trim() == "anchor=on" } }.getOrDefault(false)
         Log.i(TAG, "bottom anchor on the Thor: ${com.jrees.wowcompanion.fork.BottomAnchor.thorToo}")
         keepTop = runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "keeptop=off" } }.getOrDefault(true)
-        typingNow = false; topNow = true
+        typingNow = false; topNow = true; left = false
+        // the saved sign-in's file stays for the whole time in the world unless settings.txt says "relogin=off" (NativeLogin.keep)
+        com.jrees.wowcompanion.NativeLogin.keepInWorld =
+            runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "relogin=off" } }.getOrDefault(true)
     }
 
     /**
@@ -246,23 +249,54 @@ object ThorHost {
      * So: the game up, its activity no longer top resumed, the page not typing -> that start, at once; at most [TOP_N] in
      * [TOP_MS] (never a fight with something that insists). settings.txt's "keeptop=off" leaves it out.
      */
-    private const val TOP_N = 4
-    private const val TOP_MS = 10_000L
+    // (4 in 10 s until 1679: in the sweep of 18:50:31 the killer took the launcher FIVE times, 0.33 s apart; four times the top was
+    // back within 11 - 28 ms, the fifth was not asked for and the game was gone 0.4 s later. Now a rate, not a budget: 6 a second
+    // at most, for as long as it takes - upstream saw twelve launcher deaths in 15 s on the Duo)
+    private const val TOP_N = 6
+    private const val TOP_MS = 1_000L
     private val topAsks = ArrayList<Long>()
     @Volatile private var topNow = true
     @Volatile private var typingNow = false
     @Volatile private var keepTop = true
 
+    /** the player left the game's own screen (Home, Recents: [userLeaves]); the top is theirs until they are back */
+    @Volatile private var left = false
+    private var leftAt = 0L
+    private var askedAt = 0L
+
     @JvmStatic fun topResumed(act: android.app.Activity, top: Boolean) {
         topNow = top
+        // back by the player's own doing (not our own start landing a moment after the leave)
+        if (top && left && android.os.SystemClock.uptimeMillis() - leftAt > 1_500) left = false
         if (!top) takeTop(act, "the top went elsewhere")
     }
 
-    private fun takeTop(act: android.app.Activity, why: String) {
-        if (xs == null || !keepTop || typingNow || closeAfter || act.isFinishing || act.isDestroyed) return
+    /**
+     * THE PLAYER LEAVES (Home, Recents; 2026-12-16 21:10: Home pressed, and the top was asked back thirteen times in 25 s). The
+     * top's loss reaches the activity BEFORE this word, so the start above has gone out already: the task goes back behind
+     * what the player asked for, and nothing is asked again until they are back. The bottom launcher's restart and the Thor's
+     * own menus never say this (no pause there), so the sweeps' take-back stays as fast as it was.
+     */
+    @JvmStatic fun userLeaves(act: android.app.Activity) {
+        if (xs == null || !keepTop) return
         val now = android.os.SystemClock.uptimeMillis()
+        left = true; leftAt = now
+        if (now - askedAt < 500) {
+            runCatching { act.moveTaskToBack(true) }
+            Log.i(TAG, "keep top: the player left, the task goes back behind (asked ${now - askedAt} ms before)")
+        } else Log.i(TAG, "keep top: the player left, nothing asked until they are back")
+    }
+
+    private fun takeTop(act: android.app.Activity, why: String) {
+        if (xs == null || !keepTop || left || typingNow || closeAfter || act.isFinishing || act.isDestroyed) return
+        val now = android.os.SystemClock.uptimeMillis()
+        askedAt = now
         topAsks.removeAll { now - it > TOP_MS }
-        if (topAsks.size >= TOP_N) { Log.w(TAG, "keep top: not asked again ($why; $TOP_N times in ${TOP_MS / 1000} s already)"); return }
+        if (topAsks.size >= TOP_N) {
+            Log.w(TAG, "keep top: waits ($why; $TOP_N times in ${TOP_MS / 1000} s already)")
+            main.postDelayed({ if (!topNow) takeTop(act, "after the wait") }, 200)
+            return
+        }
         topAsks.add(now)
         try {
             act.startActivity(android.content.Intent(act, act.javaClass).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -442,7 +476,7 @@ object ThorHost {
             runCatching {
                 val login = com.jrees.wowcompanion.NativeLogin
                 val waiting = login.active && !login.consumed && (login.trafficQuiet || !login.inWorldThisRun)
-                if (com.jrees.wowcompanion.LauncherHooks.pkg != null && !waiting) login.worldSeen()
+                if (com.jrees.wowcompanion.LauncherHooks.pkg != null && !waiting) { login.worldSeen(); login.keep() }
             }
             runCatching { com.jrees.wowcompanion.GameLife.inWorld() }
         }
