@@ -191,12 +191,13 @@ object ThorHost {
         Log.i(TAG, "game up (bottom window: ${shown ?: "no launcher screen"})")
         main.removeCallbacks(watch); main.postDelayed(watch, 10_000)
         adjWatch()
-        // DS Forever's own bottom anchor, on the Thor too (BottomAnchor.thorToo); settings.txt's "anchor=off" leaves it out - the
-        // way back from the PC should it get in the way (1676's own activity there, never given back the keys, froze the pad:
-        // "Application does not have a focused window")
+        // DS Forever's own bottom anchor on the Thor only when settings.txt says "anchor=on" (BottomAnchor.thorToo: it froze the
+        // pad here, as 1676's own activity did - "Application does not have a focused window")
         com.jrees.wowcompanion.fork.BottomAnchor.thorToo =
-            runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "anchor=off" } }.getOrDefault(true)
+            runCatching { File(DEV, "settings.txt").readLines().any { it.trim() == "anchor=on" } }.getOrDefault(false)
         Log.i(TAG, "bottom anchor on the Thor: ${com.jrees.wowcompanion.fork.BottomAnchor.thorToo}")
+        keepTop = runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "keeptop=off" } }.getOrDefault(true)
+        typingNow = false; topNow = true
     }
 
     /**
@@ -232,6 +233,47 @@ object ThorHost {
                 try { Thread.sleep(250) } catch (e: InterruptedException) { return@Thread }
             }
         }, "thorscreen-adj").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * THE TOP SPOT TAKEN BACK (2026-12-16). In every sweep of the low-memory killer that took the game, this process stood at oom
+     * adj 50, not a top app's 0: the killer had taken the Thor's bottom launcher, Android started its home again on the bottom
+     * screen and made THAT the top resumed activity (15:47:50.995), and 18 ms later this process was gone. The same loss leaves
+     * the pad's keys with the bottom screen (the Thor's own brightness menu, 17:40:13). An activity of ours under the page there
+     * froze the keys instead (1676, and DS Forever's own bottom anchor in 1677: on the Thor moveTaskToFront gives the top back to
+     * nobody). What does give it back, measured from the PC at 18:13 and 18:15 with nothing seen on either screen: the game's
+     * own activity started again on its screen - the running one takes the intent, and its screen is the top one again.
+     * So: the game up, its activity no longer top resumed, the page not typing -> that start, at once; at most [TOP_N] in
+     * [TOP_MS] (never a fight with something that insists). settings.txt's "keeptop=off" leaves it out.
+     */
+    private const val TOP_N = 4
+    private const val TOP_MS = 10_000L
+    private val topAsks = ArrayList<Long>()
+    @Volatile private var topNow = true
+    @Volatile private var typingNow = false
+    @Volatile private var keepTop = true
+
+    @JvmStatic fun topResumed(act: android.app.Activity, top: Boolean) {
+        topNow = top
+        if (!top) takeTop(act, "the top went elsewhere")
+    }
+
+    private fun takeTop(act: android.app.Activity, why: String) {
+        if (xs == null || !keepTop || typingNow || closeAfter || act.isFinishing || act.isDestroyed) return
+        val now = android.os.SystemClock.uptimeMillis()
+        topAsks.removeAll { now - it > TOP_MS }
+        if (topAsks.size >= TOP_N) { Log.w(TAG, "keep top: not asked again ($why; $TOP_N times in ${TOP_MS / 1000} s already)"); return }
+        topAsks.add(now)
+        try {
+            act.startActivity(android.content.Intent(act, act.javaClass).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+                android.app.ActivityOptions.makeBasic().setLaunchDisplayId(act.display?.displayId ?: 0).toBundle())
+            Log.i(TAG, "keep top: the game's activity asked back to the top ($why; ${topAsks.size} in ${TOP_MS / 1000} s)")
+            runCatching { com.jrees.wowcompanion.MemWatch.note("keep top (Thor): asked back ($why)") }
+        } catch (t: Throwable) {
+            Log.w(TAG, "keep top: $t")
+        }
     }
 
     /** the game screen went: no keys, and the bottom screen is the launcher's own again */
@@ -437,6 +479,8 @@ object ThorHost {
             }
             @JavascriptInterface fun typing(on: Boolean) {
                 main.post {
+                    typingNow = on
+                    if (!on) main.postDelayed({ gameAct?.get()?.let { a -> if (!topNow) takeTop(a, "the page stopped typing") } }, 400)
                     runCatching { DsForeverScreen.current?.thorTyping(on) }
                     val imm = ctx.getSystemService(InputMethodManager::class.java)
                     if (on) main.postDelayed({ web.requestFocus(); imm?.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT) }, 250)

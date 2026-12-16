@@ -313,6 +313,7 @@ class MainActivity : ComponentActivity() {
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         com.jrees.wowcompanion.fork.DsForeverScreen.topResumedFor(this, isTopResumedActivity)
+        app.thorscreen.ThorHost.topResumed(this, isTopResumedActivity)
     }
 
     override fun onStop() {

@@ -175,7 +175,8 @@ object SetupBridge {
             reportSaved = ReportFlow.pending?.let { ReportFlow.noteTitle(it) },
             staleData = DataStaleness.current()?.takeIf { !staleOk },
             lowSpace = i.lowSpace?.takeIf { !spaceOk },
-            gameClosed = GameLife.note, sleepNote = LidSleepRun.note, lastCrash = LastRun.pending, polestarAsk = PolestarGuide.ask(Settings.polestarGuide),
+            gameClosed = GameLife.note.takeIf { !LauncherSetup.noReports }, sleepNote = LidSleepRun.note,
+            lastCrash = LastRun.pending.takeIf { !LauncherSetup.noReports }, polestarAsk = PolestarGuide.ask(Settings.polestarGuide),
             light8Tip = runCatching { DeviceTier.light8() }.getOrDefault(false),
             uptimeDays = runCatching { SetupFlow.longUptimeDays(android.os.SystemClock.elapsedRealtime()) }.getOrNull()))
     }

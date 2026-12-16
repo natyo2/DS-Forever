@@ -51,6 +51,9 @@ object LauncherSetup {
 
     /** Thor Screen fork: DS Forever's own add-ons are never installed, their silence is no notice, no indoor maps are built for them */
     @Volatile @JvmStatic var noAddons = false
+    /** Thor Screen fork (the user, 2026-12-16: "I don't want that error report message to appear at all because it's obviously useless
+     *  to us"): neither "The game closed ... Send a problem report?" nor the last run's crash question is ever asked */
+    @Volatile @JvmStatic var noReports = false
 
     /** the last run's outcome in this process (null = not run since the app started: [problem] reads the kept state) */
     @Volatile var last: Outcome? = null
