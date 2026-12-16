@@ -190,6 +190,42 @@ object ThorHost {
             .onFailure { Log.w(TAG, "the page could not be shown: ${it.message}", it) }.getOrNull()
         Log.i(TAG, "game up (bottom window: ${shown ?: "no launcher screen"})")
         main.removeCallbacks(watch); main.postDelayed(watch, 10_000)
+        adjWatch()
+    }
+
+    /**
+     * WHAT ANDROID MAKES OF THIS PROCESS WHILE THE GAME IS UP (2026-12-16): in each of the low-memory killer's sweeps that took the
+     * game (20:18, 02:05, 06:23) its record has this process at oom adj 50, where a top app has 0 - and a tap on the bottom screen
+     * or the launcher dying did not put it there. So every change of the adj is written at once, synced, to
+     * /sdcard/WowCompanion/logs/adj.log with the process's importance and whether the game's window has focus: the next sweep's
+     * last lines say when it left 0. Four small reads a second on its own thread, a line only on a change.
+     */
+    @Volatile private var adjThread: Thread? = null
+    private fun adjWatch() {
+        if (adjThread?.isAlive == true) return
+        adjThread = Thread({
+            val log = File(android.os.Environment.getExternalStorageDirectory(), "WowCompanion/logs/adj.log")
+            val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+            var last = ""
+            runCatching { if (log.length() > 512_000) log.delete() }
+            while (xs != null) {
+                runCatching {
+                    val adj = File("/proc/self/oom_score_adj").readText().trim()
+                    val st = android.app.ActivityManager.RunningAppProcessInfo()
+                    android.app.ActivityManager.getMyMemoryState(st)
+                    val now = "adj $adj importance ${st.importance} reason ${st.importanceReasonCode} trim ${st.lastTrimLevel}" +
+                        " focus ${gameAct?.get()?.hasWindowFocus()}"
+                    if (now != last) {
+                        last = now
+                        log.parentFile?.mkdirs()
+                        java.io.FileOutputStream(log, true).use { o ->
+                            o.write("${fmt.format(java.util.Date())} $now\n".toByteArray()); o.fd.sync()
+                        }
+                    }
+                }
+                try { Thread.sleep(250) } catch (e: InterruptedException) { return@Thread }
+            }
+        }, "thorscreen-adj").apply { isDaemon = true; start() }
     }
 
     /** the game screen went: no keys, and the bottom screen is the launcher's own again */
