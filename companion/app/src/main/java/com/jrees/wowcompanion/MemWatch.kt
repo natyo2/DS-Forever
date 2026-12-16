@@ -298,6 +298,10 @@ object MemWatch {
     }
     private fun ownersLine(why: String) {
         ownersAt = SystemClock.uptimeMillis()
+        // Thor Screen fork (2026-12-16): never on the Thor ([timedOff], set by the host). Two of the day's five sweeps of the
+        // low-memory killer began within a second of this read of /proc/self/smaps (02:05:04 -> 02:05:05.2, 18:22:34 -> 18:22:35.4;
+        // it runs every few minutes, so that is no chance), with gigabytes still available both times
+        if (timedOff) return
         val o = ownersNow()
         if (o.isEmpty()) return
         val l = if (why.isEmpty()) o else "$o ($why)"
