@@ -191,9 +191,12 @@ object ThorHost {
         Log.i(TAG, "game up (bottom window: ${shown ?: "no launcher screen"})")
         main.removeCallbacks(watch); main.postDelayed(watch, 10_000)
         adjWatch()
-        // (settings.txt's "bottomhold=off" leaves it out: the way back from the PC should it get in the way)
-        val hold = runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "bottomhold=off" } }.getOrDefault(true)
-        if (hold) main.postDelayed({ if (xs != null) BottomHold.up(gameAct?.get()) }, 1500)
+        // DS Forever's own bottom anchor, on the Thor too (BottomAnchor.thorToo); settings.txt's "anchor=off" leaves it out - the
+        // way back from the PC should it get in the way (1676's own activity there, never given back the keys, froze the pad:
+        // "Application does not have a focused window")
+        com.jrees.wowcompanion.fork.BottomAnchor.thorToo =
+            runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "anchor=off" } }.getOrDefault(true)
+        Log.i(TAG, "bottom anchor on the Thor: ${com.jrees.wowcompanion.fork.BottomAnchor.thorToo}")
     }
 
     /**
@@ -234,7 +237,6 @@ object ThorHost {
     /** the game screen went: no keys, and the bottom screen is the launcher's own again */
     fun gameDown() {
         xs = null; typer = null; aliveAt = 0L
-        BottomHold.down()
         com.jrees.wowcompanion.SetupBridge.holdOff = false
         appCtx?.let { refreshBack(it) }
         main.removeCallbacks(watch)

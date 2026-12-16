@@ -80,6 +80,14 @@ package com.jrees.wowcompanion.fork
  * bottom display ON too, and a hide cancels a delayed one.
  */
 object BottomAnchor {
+    /**
+     * Thor Screen fork (2026-12-16): ON THE THOR TOO, and with it PadFocus's keep-top (DsForeverScreen.padOff). The Thor showed the
+     * Duo's very kill: 15:47:50.995 its bottom launcher, killed twice in two seconds by the low-memory killer, was started again and
+     * came to the front, the game's activity lost top resumed (.997), the process went from oom adj 0 to 50 and was taken 18 ms
+     * later; the records of 20:18, 02:05, 06:23 and 17:40 have the same adj 50. The host clears it for "anchor=off" in the
+     * development folder's settings.txt (ThorHost.gameUp).
+     */
+    @Volatile @JvmStatic var thorToo = true
     enum class Step { NONE, START, FINISH }
 
     /** a decision and its reason (mem.txt); [refusal] = wanted but not started now */

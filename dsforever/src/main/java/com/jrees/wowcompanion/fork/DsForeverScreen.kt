@@ -1077,7 +1077,7 @@ class DsForeverScreen(private val context: Context) {
     /** the state [BottomAnchor.decide] looks at, read now (main thread) */
     private fun anchorState(a: Activity): BottomAnchor.State {
         val w = shown
-        return BottomAnchor.State(thor = padOff, sdk = android.os.Build.VERSION.SDK_INT, duo = duoDevice, single = SingleScreen.inUse,
+        return BottomAnchor.State(thor = padOff, sdk = android.os.Build.VERSION.SDK_INT, duo = duoDevice || (onThor && BottomAnchor.thorToo), single = SingleScreen.inUse,
             swap = ScreenSwap.inUse(context),
             stream = streamOwned || com.jrees.wowcompanion.PlayModes.current == com.jrees.wowcompanion.PlayMode.STREAM,
             gameDisplay = gameDisplay(), bottomDisplay = w?.displayId, presentation = w is HostPresentation,
@@ -1337,7 +1337,8 @@ class DsForeverScreen(private val context: Context) {
     // ---- TWO SCREENS: THE PAD'S KEYS AT THE START (PadFocus; the owner on the Retroid Pocket Duo, 2026-12-01)
 
     /** the AYN Thor: nothing of PadFocus ever runs (its behaviour stays exactly as before) */
-    private val padOff: Boolean = PadFocus.thor(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+    private val padOff: Boolean get() = onThor && !BottomAnchor.thorToo
+    private val onThor: Boolean = PadFocus.thor(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
     /** the launcher activity's last top-resumed answer since its start / resume (null = none yet) */
     @Volatile private var padTop: Boolean? = null
     /** PadFocus moves since the start / return */
