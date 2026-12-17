@@ -1657,7 +1657,7 @@ private fun videoMemoryChoice(context: Context, gpu: GpuProfile): VideoMemoryCho
     val G = com.jrees.wowcompanion.GameVideoMemory
     val tier = com.jrees.wowcompanion.DeviceTier
     val total = tier.totalMb
-    val cap = G.capMb(total, runCatching { tier.isLite() }.getOrDefault(false))
+    val cap = app.thorscreen.ThorHost.videoCap(G.capMb(total, runCatching { tier.isLite() }.getOrDefault(false)))   // Thor Screen fork: its own figure
     val on = com.jrees.wowcompanion.Settings.vramCap
     // no Adreno read (an unreadable renderer) = the Wrapper's own "auto": BCn emulated only where the driver cannot sample it
     // issues 646 / 639: on the phone's own driver (the generic Adreno 7xx profile) the Wrapper's "auto" (BCn emulated only where that

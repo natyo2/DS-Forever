@@ -119,6 +119,17 @@ object ThorHost {
         }
         if (said.isEmpty()) "" else "Thor Screen settings: " + said.joinToString(", ")
     }.getOrElse { "Thor Screen settings not read: ${it.message}" }.also { if (it.isNotEmpty()) Log.i(TAG, it) }
+    /**
+     * THE VIDEO MEMORY THE GAME IS TOLD OF, MB (the user, 2026-12-17, after two kills in a full city: graphics memory jumped 2.1 ->
+     * 2.7 GB in the last seconds). The launcher says 3072 on this 12 GB Thor; here 2048 (its 8 GB models' figure) unless settings.txt
+     * has "vcap=<MB>" (0 = the launcher's own by model). Only what DXVK reports: nothing is refused.
+     */
+    @JvmStatic fun videoCap(model: Int?): Int? {
+        val v = runCatching { File(DEV, "settings.txt").readLines().firstOrNull { it.trim().lowercase().startsWith("vcap=") }
+            ?.substringAfter('=')?.trim()?.toIntOrNull() }.getOrNull()
+        return when { v == null -> 2048; v <= 0 -> model; else -> v.coerceIn(512, 8192) }
+    }
+
     private const val URL = "http://127.0.0.1:$PORT/"
 
     private val main = Handler(Looper.getMainLooper())
@@ -199,6 +210,26 @@ object ThorHost {
         Log.i(TAG, "bottom anchor on the Thor: ${com.jrees.wowcompanion.fork.BottomAnchor.thorToo}")
         keepTop = runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "keeptop=off" } }.getOrDefault(true)
         typingNow = false; topNow = true; left = false
+        // THE BOTTOM HOLD AGAIN (2026-12-17; 1676's froze the pad because nothing gave the top back - keep-top does now): our own
+        // empty activity over the bottom launcher's home, so that home, covered, is not started again in front of the game each
+        // time the memory killer takes the launcher (54 + 21 restarts in the sweep of 15:18). Only with "bottomhold=on" in
+        // settings.txt. The top is asked back as it comes up; should the game not have it 3 s later, the hold goes again
+        val hold = keepTop && runCatching { File(DEV, "settings.txt").readLines().any { it.trim() == "bottomhold=on" } }.getOrDefault(false)
+        Log.i(TAG, "bottom hold: ${if (hold) "on" else "off"}")
+        if (hold) main.postDelayed({
+            if (xs == null) return@postDelayed
+            BottomHold.up(gameAct?.get())
+            for (ms in listOf(400L, 1_000L, 2_000L)) main.postDelayed({
+                gameAct?.get()?.let { a -> if (xs != null && !topNow && !typingNow && !left) takeTop(a, "the bottom hold came up") }
+            }, ms)
+            main.postDelayed({
+                if (xs != null && !topNow && !typingNow && !left) {
+                    Log.w(TAG, "bottom hold: the game did not get the top back, the hold goes")
+                    runCatching { com.jrees.wowcompanion.MemWatch.note("bottom hold: taken down (the top did not come back)") }
+                    BottomHold.down()
+                } else runCatching { com.jrees.wowcompanion.MemWatch.note("bottom hold: up, the game on top") }
+            }, 3_000)
+        }, 1_500)
         // the saved sign-in's file stays for the whole time in the world unless settings.txt says "relogin=off" (NativeLogin.keep)
         com.jrees.wowcompanion.NativeLogin.keepInWorld =
             runCatching { File(DEV, "settings.txt").readLines().none { it.trim() == "relogin=off" } }.getOrDefault(true)
@@ -314,6 +345,7 @@ object ThorHost {
     /** the game screen went: no keys, and the bottom screen is the launcher's own again */
     fun gameDown() {
         xs = null; typer = null; aliveAt = 0L
+        BottomHold.down()
         com.jrees.wowcompanion.SetupBridge.holdOff = false
         appCtx?.let { refreshBack(it) }
         main.removeCallbacks(watch)
