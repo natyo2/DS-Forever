@@ -33,7 +33,7 @@ class LoadingTopView(context: Context) : View(context) {
     private val pBmp = Paint(Paint.FILTER_BITMAP_FLAG)
     private val refresh: () -> Unit = { post { invalidate() } }
 
-    init { contentDescription = "DS Forever is loading: the start-up checks" }
+    init { contentDescription = "The start-up checks" }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SetupBridge.onChange(refresh) }
     override fun onDetachedFromWindow() { SetupBridge.offChange(refresh); super.onDetachedFromWindow() }
@@ -78,7 +78,7 @@ class LoadingTopView(context: Context) : View(context) {
         h += 30f * k
         h = h.coerceAtMost(height - 24f * k)
         val box = RectF((width - w) / 2f, (height - h) / 2f, (width + w) / 2f, (height + h) / 2f)
-        pFill.style = Paint.Style.FILL; pFill.color = Color.argb(232, 14, 11, 8)
+        pFill.style = Paint.Style.FILL; pFill.color = if (ThorLook.on) Theme.panel else Color.argb(232, 14, 11, 8)
         c.drawRoundRect(RectF(box.left + 6f * k, box.top + 6f * k, box.right - 6f * k, box.bottom - 6f * k), 10f * k, 10f * k, pFill)
         UiKit.border(c, box, "border_gold", 34f * k)
         val title = UiKit.titlePaint(52f * k).apply { textAlign = Paint.Align.CENTER }
@@ -117,10 +117,10 @@ class LoadingTopView(context: Context) : View(context) {
     private fun mark(c: Canvas, m: SetupFlow.Mark, x: Float, y: Float, k: Float) {
         when (m) {
             SetupFlow.Mark.OK -> {
-                val t = UiKit.tex("check_tick")
+                val t = if (ThorLook.on) null else UiKit.tex("check_tick")
                 if (t != null) c.drawBitmap(t, null, RectF(x - 6f * k, y - 40f * k, x + 42f * k, y + 8f * k), pBmp)
                 else {
-                    pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 5f * k; pFill.color = Theme.gold
+                    pFill.style = Paint.Style.STROKE; pFill.strokeWidth = 5f * k; pFill.color = if (ThorLook.on) ThorLook.OK else Theme.gold
                     c.drawLine(x + 2f * k, y - 16f * k, x + 14f * k, y - 4f * k, pFill); c.drawLine(x + 14f * k, y - 4f * k, x + 36f * k, y - 32f * k, pFill)
                     pFill.style = Paint.Style.FILL
                 }
@@ -163,7 +163,8 @@ class LoadingTopView(context: Context) : View(context) {
             pBar.style = Paint.Style.FILL; pBar.color = Color.argb(220, 6, 5, 4)
             c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, pBar)
             val inner = RectF(r.left + 2f, r.top + 2f, r.right - 2f, r.bottom - 2f)
-            pBar.shader = android.graphics.LinearGradient(0f, inner.top, 0f, inner.bottom, Color.rgb(255, 222, 120), Color.rgb(196, 140, 20),
+            if (ThorLook.on) pBar.color = Theme.gold
+            else pBar.shader = android.graphics.LinearGradient(0f, inner.top, 0f, inner.bottom, Color.rgb(255, 222, 120), Color.rgb(196, 140, 20),
                 android.graphics.Shader.TileMode.CLAMP)
             if (f == SetupFlow.BAR_MOVING) {
                 val ph = (android.os.SystemClock.uptimeMillis() % 1600L) / 1600f

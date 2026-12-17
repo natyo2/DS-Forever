@@ -180,6 +180,7 @@ object ThorHost {
     /** the launcher's game screen is up with this X server */
     fun gameUp(context: Context, xServer: XServer) {
         xs = xServer
+        ThorStream.stop(context)                                // Streaming's page, if still open below: this app's own takes its place
         com.jrees.wowcompanion.MemWatch.timedOff = true
         typer =runCatching { IMEInputReceiver(context, xServer) }.onFailure { Log.w(TAG, "no typer: ${it.message}") }.getOrNull()
         start(context.applicationContext)

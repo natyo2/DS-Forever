@@ -237,6 +237,14 @@ object ThemePresets {
         "dark_violet", "Dark Violet")
 
     /** the picker's order: the default first, the OLED family, then the Dark family (a saved custom theme is [Theme.all]'s, last) */
+    /** Thor Screen's own colours (pc/web/style.css :root), for the fork's start screens ([ThorLook]); not in the picker's list */
+    val THOR = ThemeSpec("thor", "Thor Screen",
+        ink = c(0xFF0D0B09), field = c(0xFF120F0B), panel = c(0xFF1A1611), raised = c(0xFF231D16), selected = c(0xFF2C2318),
+        accent = c(0xFFF2C55C), edge = c(0xFF4A3B26), edgeDim = c(0xFF2E2518),
+        text = c(0xFFE8E1D3), textDim = c(0xFFA89E8C), dim = c(0xFF8F8574), warn = c(0xFFE8C33A),
+        focus = c(0xFFF2C55C), soft = c(0xFFF2C55C), btnLabel = c(0xFFE8E1D3),
+        stoneLight = 1f, paneLight = 1f, artSat = 1f, vignette = 0f, oled = false, metal = null)
+
     val ALL = listOf(CLASSIC, OLED_BRONZE, OLED_GOLD, OLED_SILVER, OLED_ROSE, OLED_ROSE_GOLD, OLED_FROST, OLED_JADE,
         DARK_GOLD, DARK_SILVER, DARK_ROSE, DARK_VIOLET)
 

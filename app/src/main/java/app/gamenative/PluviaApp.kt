@@ -34,6 +34,8 @@ class PluviaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.jrees.wowcompanion.ThorLook.on = true         // Thor Screen fork: the start screens in Thor Screen's own look, first of all
+        com.jrees.wowcompanion.ModeBridge.streamer = { app.thorscreen.ThorStream.start(this) }   // ... and Streaming = Artemis + the PC's page
         com.jrees.wowcompanion.ArtHarvest.off = true      // Thor Screen fork: no DS Forever art step before Play
         com.jrees.wowcompanion.PolestarGuide.neverAsk = true   // Thor Screen fork: none of DS Forever's own add-on questions
         com.jrees.wowcompanion.LauncherSetup.noReports = true  // ... nor its "send a problem report?" questions after a crash

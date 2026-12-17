@@ -42,7 +42,7 @@ object Theme {
     val classic: Boolean get() = cur === ThemePresets.CLASSIC
 
     // ---- the current preset, persisted per device ("settings" prefs, key "theme"); [use] applies it LIVE (Settings > System > Theme)
-    @Volatile var cur: ThemeSpec = ThemePresets.CLASSIC
+    @Volatile var cur: ThemeSpec = if (ThorLook.on) ThemePresets.THOR else ThemePresets.CLASSIC
         private set
     /** the theme before the last change (ThemeLive maps its colours to the new one's) */
     @Volatile var prev: ThemeSpec = ThemePresets.CLASSIC
@@ -69,7 +69,8 @@ object Theme {
         if (prefs != null && !reread) return
         prefs = c.applicationContext.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
         custom = ThemeMaker.decode(prefs?.getString(KEY_CUSTOM, null))?.let { ThemeMaker.spec(it) }
-        val saved = byId(prefs?.getString(KEY, null)) ?: ThemePresets.CLASSIC
+        // Thor Screen fork: its own colours always (no saved DS Forever theme)
+        val saved = if (ThorLook.on) ThemePresets.THOR else byId(prefs?.getString(KEY, null)) ?: ThemePresets.CLASSIC
         if (saved !== cur) { cur = saved; UiKit.dropThemed() }
     }
 

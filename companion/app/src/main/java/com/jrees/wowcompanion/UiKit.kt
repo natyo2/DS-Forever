@@ -56,10 +56,11 @@ object UiKit {
     // ---------------------------------------------------------------- type
 
     /** Morpheus: room titles and section headings */
-    val title: Typeface get() = font("morpheus.ttf", Typeface.SERIF)
+    val title: Typeface get() = if (ThorLook.on) thorTitle else font("morpheus.ttf", Typeface.SERIF)
+    private val thorTitle: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
     /** Friz Quadrata, the game's UI font: names, body text, labels */
-    val body: Typeface get() = font("frizqt__.ttf", Typeface.DEFAULT)
+    val body: Typeface get() = if (ThorLook.on) Typeface.DEFAULT else font("frizqt__.ttf", Typeface.DEFAULT)
 
     /** Arial Narrow: numbers, distances, counts, chat */
     val number: Typeface get() = font("arialn.ttf", Typeface.DEFAULT)
@@ -157,7 +158,7 @@ object UiKit {
         TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = face; textSize = size; color = colour
             // the game's own text shadow: a hard black offset, not a glow
-            if (shadow) setShadowLayer(1f, size / 18f, size / 18f, Color.BLACK)
+            if (shadow && !ThorLook.on) setShadowLayer(1f, size / 18f, size / 18f, Color.BLACK)
         }
 
     // ---------------------------------------------------------------- textures
@@ -524,6 +525,19 @@ object UiKit {
     }
 
     private fun buttonPlate(c: Canvas, r: RectF, state: Button) {
+        if (ThorLook.on) {
+            // Thor Screen's own button (style.css `button`): a flat raised pane, a thin edge, round corners; darker while pressed
+            val rad = ThorLook.corner(r.height())
+            pFlat.style = Paint.Style.FILL
+            pFlat.color = if (state == Button.DOWN) ThorLook.DOWN else Theme.raised
+            pFlat.alpha = if (state == Button.DISABLED) 110 else 255
+            c.drawRoundRect(r, rad, rad, pFlat)
+            pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 2f; pFlat.color = Theme.bronze
+            pFlat.alpha = if (state == Button.DISABLED) 110 else 255
+            c.drawRoundRect(RectF(r.left + 1f, r.top + 1f, r.right - 1f, r.bottom - 1f), rad, rad, pFlat)
+            pFlat.alpha = 255
+            return
+        }
         val key = state.name.lowercase()
         val l = tex("button_${key}_left"); val m = tex("button_${key}_center"); val rt = tex("button_${key}_right")
         if (l != null && m != null && rt != null) {
@@ -586,6 +600,13 @@ object UiKit {
      * corners. "border_gold" is the dialog border; "border_tooltip" is the thin tooltip line.
      */
     fun border(c: Canvas, r: RectF, name: String = "border_gold", edge: Float = 28f, fallback: Int = Theme.bronze) {
+        if (ThorLook.on) {
+            // Thor Screen's pane edge: one thin round-cornered line where the game's border art would be
+            val i = edge * 0.2f
+            pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 2f; pFlat.color = fallback
+            c.drawRoundRect(RectF(r.left + i, r.top + i, r.right - i, r.bottom - i), 14f, 14f, pFlat)
+            return
+        }
         val t = tiles(name)
         if (t == null) {
             pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 2f; pFlat.color = fallback
@@ -2139,6 +2160,15 @@ object UiKit {
     val SOFT_GOLD: Int get() = Theme.soft                 // Classic: rgb(226, 170, 80); a theme's own wash otherwise (2026-11-12)
 
     fun focus(c: Canvas, r: RectF, onPaper: Boolean = false) {
+        if (ThorLook.on) {
+            // Thor Screen's chosen thing (style.css `.on`): a gold edge round it over a faint gold wash, no glow art
+            val o = RectF(r.left - 3f, r.top - 3f, r.right + 3f, r.bottom + 3f)
+            pFlat.style = Paint.Style.FILL; pFlat.color = Theme.focusA(26)
+            c.drawRoundRect(o, 18f, 18f, pFlat)
+            pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 3f; pFlat.color = Theme.focusA(255)
+            c.drawRoundRect(o, 18f, 18f, pFlat)
+            return
+        }
         // on a parchment page: GOLD, look 2 (the user, 2026-09-30: "2, gold bar with a gold edge"), no more darkened paper
         if (onPaper) { paperGold(c, r, 2); return }
         // on the dark ground THE SAME HIGHLIGHT (the user, LATER 19: "the yellow UI cursor is still being used in a LOT of places,
@@ -2720,6 +2750,15 @@ object UiKit {
     }
 
     fun module(c: Canvas, r: RectF, alpha: Int = 255, edgeOnly: Boolean = false, scale: Float = 1f) {
+        if (ThorLook.on) {
+            // Thor Screen's pane: flat, a thin edge, round corners
+            val rr = ThorLook.corner(r.height())
+            if (!edgeOnly) { pFlat.style = Paint.Style.FILL; pFlat.color = Theme.panel; pFlat.alpha = alpha; c.drawRoundRect(r, rr, rr, pFlat) }
+            pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 2f; pFlat.color = Theme.bronze; pFlat.alpha = alpha
+            c.drawRoundRect(RectF(r.left + 1f, r.top + 1f, r.right - 1f, r.bottom - 1f), rr, rr, pFlat)
+            pFlat.alpha = 255
+            return
+        }
         val rad = MODULE_R * scale
         if (!edgeOnly) {
             pFlat.style = Paint.Style.FILL; pFlat.color = Theme.panel; pFlat.alpha = alpha
@@ -3754,7 +3793,7 @@ object UiKit {
         val r = RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
         val box = tex("check_box")
         val tick = tex(if (enabled) "check_tick" else "check_tick_disabled")
-        if (box == null || tick == null) {
+        if (box == null || tick == null || ThorLook.on) {
             pFlat.style = Paint.Style.FILL; pFlat.color = Theme.panel
             c.drawRoundRect(r, 6f, 6f, pFlat)
             pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 2f
@@ -8015,8 +8054,10 @@ object UiKit {
         val words = Tr.t(words0)                    // 2026-11-07: Spanish / French where there are words for it
         val p = bodyPaint(size, colour, shadow = false).apply { textAlign = Paint.Align.CENTER }
         val y = cy - (p.ascent() + p.descent()) / 2f
-        p.style = Paint.Style.STROKE; p.strokeWidth = edge * 2f; p.strokeJoin = Paint.Join.ROUND; p.color = Color.rgb(10, 8, 6)
-        c.drawText(Tr.t(words), cx, y, p)
+        if (!ThorLook.on) {         // Thor Screen's words are plain: no dark rim
+            p.style = Paint.Style.STROKE; p.strokeWidth = edge * 2f; p.strokeJoin = Paint.Join.ROUND; p.color = Color.rgb(10, 8, 6)
+            c.drawText(Tr.t(words), cx, y, p)
+        }
         p.style = Paint.Style.FILL; p.color = colour
         c.drawText(Tr.t(words), cx, y, p)
     }

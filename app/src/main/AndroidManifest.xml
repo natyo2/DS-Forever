@@ -39,6 +39,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Thor Screen fork: the streamers Streaming opens on the top screen (app.thorscreen.ThorStream; Artemis, else Moonlight) -->
+        <package android:name="com.limelight.noir" />
+        <package android:name="com.limelight" />
+        <package android:name="com.limelight.debug" />
     </queries>
     <!-- Inherited from the original launcher and unused by DS Forever: nothing changes audio settings (MODIFY_AUDIO_SETTINGS: voice
          leaves the game's sound alone, the user's pick), the crash log reads only this app's own logcat (READ_LOGS not needed), and
@@ -81,6 +85,25 @@
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation"
             android:theme="@style/Theme.Pluvia">
         </activity>
+
+        <!-- Thor Screen fork, STREAMING: the Thor Screen app's own two activities, built in from the ThorScreen checkout
+             (android/app/src/main/java/app/thorscreen): the PC service's page on the bottom screen while Artemis streams on the top,
+             and the invisible hop that gives the controller back to the streamer. Started by app.thorscreen.ThorStream -->
+        <activity
+            android:name="app.thorscreen.MainActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity="app.thorscreen.forever.stream"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity
+            android:name="app.thorscreen.FocusHop"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="app.thorscreen.forever.hop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
 
         <activity-alias
             android:name=".MainActivityAliasDefault"

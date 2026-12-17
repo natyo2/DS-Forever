@@ -65,7 +65,21 @@ object ModeBridge {
         return true
     }
 
-    private fun go(r: StartMode.Route) {
+    /**
+     * Thor Screen fork: STREAMING IS THE APP'S OWN (the user, 2026-12-17: "the streaming option here launches our Artemis/Apollo
+     * setup"). Set = every way into Streaming (the chooser's card, its shortcut) calls this instead of DS Forever's own Streaming
+     * route, and the chooser stays. Null = DS Forever's Streaming
+     */
+    @Volatile @JvmStatic var streamer: (() -> Unit)? = null
+
+    private fun go(r0: StartMode.Route) {
+        var r = r0
+        if (r is StartMode.Route.Into && r.mode == StartMode.Mode.STREAM) streamer?.let { s ->
+            Log.i(TAG, "Streaming: the app's own streamer")
+            runCatching { s() }.onFailure { Log.w(TAG, "the streamer: ${it.message}") }
+            pickedLocal = false
+            r = StartMode.Route.Chooser
+        }
         val was = route
         if (StartMode.runsChecks(was) && !StartMode.runsChecks(r)) {
             // the start-up checks' screen goes (Streaming): its setup state goes with it (the bottom's setup panel hides; it publishes
@@ -104,7 +118,7 @@ object ModeBridge {
      * Returns the line the chooser shows.
      */
     fun addShortcut(ctx: Context, mode: StartMode.Mode): String = pin(ctx, StartMode.shortcut(mode), mode.title)
-    fun addMainShortcut(ctx: Context): String = pin(ctx, StartMode.MAIN_SHORTCUT, "DS Forever")
+    fun addMainShortcut(ctx: Context): String = pin(ctx, StartMode.MAIN_SHORTCUT, StartMode.MAIN_SHORTCUT.longLabel)
 
     private fun pin(ctx: Context, s: StartMode.Shortcut, title: String): String {
         val c = ctx.applicationContext

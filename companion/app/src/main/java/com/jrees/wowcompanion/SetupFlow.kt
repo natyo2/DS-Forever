@@ -553,12 +553,14 @@ object SetupFlow {
             Art.FAILED -> Check("Game art: failed - ${i.artWhy.ifEmpty { "unknown reason" }}", Mark.BAD)
         })
         // the user's pick, 2026-11-16: the maps' own row right under the game art (it never holds Play: optional while they build)
-        i.maps?.let { add(if (it) Check(MAPS_READY, Mark.OK, full = true) else Check(MAPS_WAIT, Mark.OPTIONAL, full = true)) }
+        if (!ThorLook.on) i.maps?.let { add(if (it) Check(MAPS_READY, Mark.OK, full = true) else Check(MAPS_WAIT, Mark.OPTIONAL, full = true)) }
         // 1545 (the user: "Why does the screen show addons complete while downloading addons?"): a package unpacking in the background
         // step, or a third-party add-on still on its way, is the row (all its words, its bar under it, never the tick); "installed"
         // only once every add-on wanted is in. The downloads never hold Play (canPlay / checksPass do not read them)
         val installing = i.dependencies?.takeIf { addonsMoving(it) }
-        add(i.addonsProblem?.let { Check(it + (i.dependencies?.let { d -> "; $d" } ?: ""), Mark.BAD) }
+        // Thor Screen fork: neither the maps' row above (built for DS Forever's own map), nor the add-ons' (its set is not installed:
+        // Thor Screen's add-on goes in at every Play), nor the app's own update row below (DS Forever's releases are not this app's)
+        if (!ThorLook.on) add(i.addonsProblem?.let { Check(it + (i.dependencies?.let { d -> "; $d" } ?: ""), Mark.BAD) }
             ?: installing?.let { Check(it, Mark.WAIT, full = true) }
             ?: i.addonsGet?.let { Check(addonsGetRow(it, canPlay(i)), Mark.WAIT, full = true) }
             ?: Check("Add-ons: ${if (i.addonsInstalled) "installed" else "installed with the first Play"}" +
@@ -569,7 +571,7 @@ object SetupFlow {
         i.client?.let { add(Check("Client build: $it", if (i.gameOutdated == null) Mark.OK else Mark.BAD)) }
             ?: run { if (i.updateCheckFailed) add(Check("Client build: update check failed", Mark.BAD)) }
         // the app's own update: optional, never a warning (an update waits for the player's press on the bottom screen)
-        i.appLine?.let { add(Check(it, if (it.endsWith("up to date")) Mark.OK else Mark.OPTIONAL)) }
+        if (!ThorLook.on) i.appLine?.let { add(Check(it, if (it.endsWith("up to date")) Mark.OK else Mark.OPTIONAL)) }
         // 2026-11-04: the icons are part of the art Play waits for (AllIconsStep before Play): their row waits, never "optional"
         i.iconsLine?.let { add(Check(it, if (it.endsWith("all icons ready")) Mark.OK else Mark.WAIT)) }
     }

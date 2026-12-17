@@ -122,6 +122,11 @@ object LoadingScene {
     fun draw(c: Canvas, r: RectF, top: Boolean, claim: Boolean = true) {
         c.save()
         c.clipRect(r)
+        if (ThorLook.on) {          // Thor Screen fork: its page's plain ground, no pictures of the game behind the start screens
+            c.drawColor(Theme.ink)
+            if (top && claim) topAt = SystemClock.uptimeMillis()
+            c.restore(); return
+        }
         c.drawColor(Color.BLACK)
         val m = maps()
         if (m == null) { c.restore(); return }

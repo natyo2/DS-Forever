@@ -108,15 +108,17 @@ object StartMode {
 
     /** the pinned shortcut of [mode] (one id per mode: pinning it again replaces it, never a second copy) */
     fun shortcut(mode: Mode): Shortcut = when (mode) {
-        Mode.LOCAL -> Shortcut("dsf-mode-local", "DSF Local", "DS Forever: Local", mode.id)
-        Mode.STREAM -> Shortcut("dsf-mode-stream", "DSF Stream", "DS Forever: Streaming", mode.id)
+        Mode.LOCAL -> if (ThorLook.on) Shortcut("dsf-mode-local", "WoW Local", "WoW: Local", mode.id)
+            else Shortcut("dsf-mode-local", "DSF Local", "DS Forever: Local", mode.id)
+        Mode.STREAM -> if (ThorLook.on) Shortcut("dsf-mode-stream", "WoW Stream", "WoW: Streaming", mode.id)
+            else Shortcut("dsf-mode-stream", "DSF Stream", "DS Forever: Streaming", mode.id)
     }
 
     /**
      * THE CHOOSER'S OWN SHORTCUT (the user 2026-11-01): Cocoon force-stops the plain app entry when it is reopened, its Local and Stream
      * shortcuts it does not (tested on the Thor). This one opens the chooser: its extra names no mode, so [resolve] gives the chooser.
      */
-    val MAIN_SHORTCUT = Shortcut("dsf-main", "DS Forever", "DS Forever", "chooser")
+    val MAIN_SHORTCUT: Shortcut get() = if (ThorLook.on) Shortcut("dsf-main", "WoW", "WoW", "chooser") else Shortcut("dsf-main", "DS Forever", "DS Forever", "chooser")
 
     // ------------------------------------------------------------------ the chooser's cursor
 

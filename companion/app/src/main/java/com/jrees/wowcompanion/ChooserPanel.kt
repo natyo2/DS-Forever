@@ -82,8 +82,8 @@ class ChooserPanel(context: Context) : View(context) {
         if (page != Page.SHORTCUTS && page != Page.CHOOSER) shortcuts = false
         visibility = if (page == Page.NONE) GONE else VISIBLE
         contentDescription = when (page) {
-            Page.CHOOSER -> "DS Forever: choose Local or Streaming"
-            Page.SHORTCUTS -> "DS Forever: add a home-screen shortcut"
+            Page.CHOOSER -> "Choose Local or Streaming"
+            Page.SHORTCUTS -> "Add a home-screen shortcut"
             Page.STREAM -> "DS Forever Streaming: connect to DS Forever Desktop"
             Page.NONE -> null
         }
@@ -212,11 +212,11 @@ class ChooserPanel(context: Context) : View(context) {
         if (cell == mainCell) box(c, main)
         val down = pressed == mainCell || feedback.down(mainCell, now)
         pFill.style = Paint.Style.FILL
-        pFill.color = Color.argb(if (down) 245 else 230, 18, 14, 10)
+        pFill.color = if (ThorLook.on) (if (down) ThorLook.DOWN else Theme.panel) else Color.argb(if (down) 245 else 230, 18, 14, 10)
         c.drawRoundRect(main, 14f, 14f, pFill)
         UiKit.border(c, main)
         val name = UiKit.titlePaint(64f).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(Tr.t("DS Forever"), main.centerX(), main.centerY() + 22f, name)
+        c.drawText(Tr.t(if (ThorLook.on) "WoW" else "DS Forever"), main.centerX(), main.centerY() + 22f, name)
         if (cell == mainCell) UiKit.pad(c, StartView.GLYPH_A, main.left + 58f, main.top + 58f, 76f)
         val back = RectF(MARGIN, footY, MARGIN + SIDE_W, footY + BUTTON_H)
         hits += back to Back
@@ -229,7 +229,7 @@ class ChooserPanel(context: Context) : View(context) {
         val k = if (down) 0.97f else 1f
         val d = RectF(r.centerX() - r.width() * k / 2f, r.centerY() - r.height() * k / 2f, r.centerX() + r.width() * k / 2f, r.centerY() + r.height() * k / 2f)
         pFill.style = Paint.Style.FILL
-        pFill.color = Color.argb(if (down) 245 else 230, 18, 14, 10)
+        pFill.color = if (ThorLook.on) (if (down) ThorLook.DOWN else Theme.panel) else Color.argb(if (down) 245 else 230, 18, 14, 10)
         c.drawRoundRect(d, 14f, 14f, pFill)
         UiKit.border(c, d)
         val title = UiKit.titlePaint(64f).apply { textAlign = Paint.Align.CENTER }
@@ -248,13 +248,13 @@ class ChooserPanel(context: Context) : View(context) {
 
     private fun blurb(mode: StartMode.Mode) = Tr.t(when (mode) {
         StartMode.Mode.LOCAL -> "WoW Forever runs on this device."
-        StartMode.Mode.STREAM -> "WoW runs on your PC. DS Forever Desktop streams it here."
+        StartMode.Mode.STREAM -> if (ThorLook.on) "WoW runs on your PC. Artemis streams it here." else "WoW runs on your PC. DS Forever Desktop streams it here."
     })
 
     /** our own vectors in the kit's gold: LOCAL = this two-screen handheld, STREAMING = a PC screen sending its picture */
     private fun picture(c: Canvas, mode: StartMode.Mode, cx: Float, cy: Float, s: Float) {
         pLine.color = Theme.gold; pLine.strokeWidth = maxOf(4f, s / 40f)
-        pFill.style = Paint.Style.FILL; pFill.color = Color.argb(70, 255, 209, 0)
+        pFill.style = Paint.Style.FILL; pFill.color = if (ThorLook.on) Theme.focusA(46) else Color.argb(70, 255, 209, 0)
         when (mode) {
             StartMode.Mode.LOCAL -> {
                 val w = s * 0.62f; val h = s * 0.42f
@@ -288,7 +288,7 @@ class ChooserPanel(context: Context) : View(context) {
     private fun drawStream(c: Canvas) {
         val w = (width - MARGIN * 2).coerceAtMost(CARD_W)
         val card = RectF((width - w) / 2f, MARGIN + 60f, (width + w) / 2f, height - MARGIN - 60f)
-        pFill.style = Paint.Style.FILL; pFill.color = Color.argb(235, 18, 14, 10)
+        pFill.style = Paint.Style.FILL; pFill.color = if (ThorLook.on) Theme.panel else Color.argb(235, 18, 14, 10)
         c.drawRoundRect(card, 14f, 14f, pFill)
         UiKit.border(c, card)
         val title = UiKit.titlePaint(56f).apply { textAlign = Paint.Align.CENTER }
@@ -313,7 +313,7 @@ class ChooserPanel(context: Context) : View(context) {
 
     /** the gold box, as SetupPanel's: before the kit's highlight art exists (a fresh install) a plain warm wash under the gold edge */
     private fun box(c: Canvas, r: RectF) {
-        if (UiKit.tex("highlight") == null) {
+        if (UiKit.tex("highlight") == null && !ThorLook.on) {
             pFill.style = Paint.Style.FILL; pFill.color = Color.argb(110, 226, 170, 80)
             c.drawRoundRect(RectF(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f), 8f, 8f, pFill)
         }

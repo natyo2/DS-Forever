@@ -58,7 +58,7 @@ android {
         manifestPlaceholders["screenOrientation"] = "unspecified"
         buildConfigField("boolean", "XR_BUILD", "false")
 
-        versionCode = 1681
+        versionCode = 1682
         versionName = "1.0.56"
 
         buildConfigField("boolean", "GOLD", "false")
@@ -326,6 +326,9 @@ val syncThorScreen = tasks.register<Sync>("syncThorScreen") {
     into(thorAssets)
 }
 android.sourceSets["main"].assets.srcDir(thorAssets)
+// Streaming: the Thor Screen app's own activities (the PC's page on the bottom screen, the focus hop), compiled in as they are
+require(file("$thorScreenDir/android/app/src/main/java/app/thorscreen/MainActivity.kt").isFile) { "ThorScreen at $thorScreenDir has no android app" }
+android.sourceSets["main"].java.srcDir("$thorScreenDir/android/app/src/main/java")
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") || it.name.contains("lint", ignoreCase = true) }
     .configureEach { dependsOn(syncThorScreen) }
 

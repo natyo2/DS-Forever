@@ -148,7 +148,7 @@ class SetupPanel(context: Context) : View(context) {
     private fun drawSwirl(c: Canvas) {
         swirlRect.set(MARGIN, MARGIN, MARGIN + SPEAKER, MARGIN + SPEAKER)
         val r = if (swirlDown) RectF(swirlRect).apply { inset(width() * 0.03f, height() * 0.03f) } else swirlRect
-        val face = UiKit.tex("home_stone_rough")
+        val face = if (ThorLook.on) null else UiKit.tex("home_stone_rough")
         if (face != null) c.drawBitmap(face, null, r, pSwirl)
         else {
             pFill.style = Paint.Style.FILL; pFill.color = Color.argb(215, 18, 14, 10)
@@ -174,7 +174,7 @@ class SetupPanel(context: Context) : View(context) {
         val h = PAD + 52f + 16f + lines.size * 40f + GAP + p.buttons.size * (BUTTON_H + GAP) + PAD
         val card = RectF(left, (bottom - h).coerceAtLeast(MARGIN), left + w, bottom)
         cardRect.set(card)
-        pFill.color = Color.argb(235, 18, 14, 10)
+        pFill.color = if (ThorLook.on) Theme.panel else Color.argb(235, 18, 14, 10)
         c.drawRoundRect(card, 14f, 14f, pFill)
         UiKit.border(c, card)
         var y = card.top + PAD + 44f
@@ -193,7 +193,7 @@ class SetupPanel(context: Context) : View(context) {
 
     /** the gold box; before the kit's highlight art exists (a fresh install) a plain warm wash under the same gold edge */
     private fun box(c: Canvas, r: RectF) {
-        if (UiKit.tex("highlight") == null) {
+        if (UiKit.tex("highlight") == null && !ThorLook.on) {
             pFill.color = Color.argb(110, 226, 170, 80)
             c.drawRoundRect(RectF(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f), 8f, 8f, pFill)
         }
