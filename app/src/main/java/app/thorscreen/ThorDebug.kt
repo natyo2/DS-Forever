@@ -35,9 +35,13 @@ object ThorDebug {
     @Volatile private var appCtx: Context? = null
     @Volatile private var keeper = false
 
-    /** called now and then while the game is up: Android switched wireless debugging off (a Wi-Fi change) -> on again, told again */
+    /** called now and then: Android switched wireless debugging off (a Wi-Fi change) -> on again, told again. Never while the game
+     *  is up: on an access point not yet allowed, switching it on raises Android's "Allow wireless debugging on this network?",
+     *  which takes the game off the screen (the user, 2026-12-21; the allowance is per access point, so each roam asked again).
+     *  The page's Debug button still switches it on during play. */
     fun keep() {
         val app = appCtx ?: return
+        if (ThorHost.up()) return
         val off = runCatching { Settings.Global.getInt(app.contentResolver, "adb_wifi_enabled", 0) == 0 }.getOrDefault(false)
         // not while adb already listens on its fixed port (the PC's `adb tcpip 5555`, there until a reboot): switching wireless
         // debugging on restarts adbd, which cut the PC's transfers on that port at every Wi-Fi roam (seen 2026-12-15)

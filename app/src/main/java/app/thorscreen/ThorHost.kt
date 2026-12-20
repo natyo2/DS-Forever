@@ -136,6 +136,8 @@ object ThorHost {
     /** every key into the game goes through this one thread, in order */
     private val keys = Executors.newSingleThreadExecutor { r -> Thread(r, "thorscreen-keys").apply { isDaemon = true } }
     @Volatile private var xs: XServer? = null
+    /** the game is running (between [gameUp] and [gameDown]) */
+    fun up(): Boolean = xs != null
     @Volatile private var typer: IMEInputReceiver? = null
     @Volatile private var started = false
     @Volatile private var appCtx: Context? = null
@@ -160,7 +162,6 @@ object ThorHost {
         override fun run() {
             if (xs == null) return
             if (System.currentTimeMillis() - aliveAt > QUIET_MS) show(false)
-            ThorDebug.keep()
             main.postDelayed(this, 10_000)
         }
     }
